@@ -819,7 +819,7 @@ a.awb.visto{text-decoration:underline line-through;opacity:.62}
     <div class="nav-empty" id="navVazio" hidden>Nenhuma seção encontrada.</div>
     <div class="lateral-pe">
       <div class="eu"><span class="av" id="euAv"></span><div><b id="euNome"></b><span id="quemSou"></span></div></div>
-      <div class="sub" style="color:var(--lateral-tinta);font-size:11px;text-align:center" id="versaoPainel">Painel 1.31.1</div>
+      <div class="sub" style="color:var(--lateral-tinta);font-size:11px;text-align:center" id="versaoPainel">Painel 1.32.0</div>
       <div class="pe-botoes"><button id="btnTema" class="btn-lat" type="button">Tema auto</button><button id="btnSair" class="btn-lat" type="button">Sair</button></div>
       <button id="btnRecolher" class="btn-lat recolher" type="button" aria-controls="menuLateral" aria-expanded="true" title="Recolher o menu (Ctrl+B)"><span aria-hidden="true">«</span> <span class="rotulo">Recolher menu</span></button>
     </div>
@@ -1386,8 +1386,8 @@ async function iniciarApp() {
   montarNavInferior(lista);
   irPara(window.ABAS_OK.includes(E.aba) || SUBTELAS[E.aba] ? E.aba : lista[0].id);
   iniciarTempoReal();
-  verificarExtravios(false); clearInterval(window.timerExtravioGlobal); window.timerExtravioGlobal = setInterval(() => { if (!document.hidden && E.sessao) verificarExtravios(false); }, 180000);
-  verificarAlertasSaca(); clearInterval(window.timerAlertaSaca); window.timerAlertaSaca = setInterval(() => { if (!document.hidden && E.sessao) verificarAlertasSaca(); }, 60000);
+  verificarExtravios(false); clearInterval(window.timerExtravioGlobal); window.timerExtravioGlobal = setInterval(() => { if (!document.hidden && E.sessao && E.aba !== 'extravio') verificarExtravios(false); }, 600000) // 1.32.0: era 3 min (a tela Extravio tem o seu);
+  verificarAlertasSaca(); clearInterval(window.timerAlertaSaca); window.timerAlertaSaca = setInterval(() => { if (!document.hidden && E.sessao) verificarAlertasSaca(); }, 180000) // 1.32.0: era 1 min;
 }
 function irPara(id, arg) {
   if (uxTemEdicao() && !confirm('Há alterações ainda não salvas nesta tela. Sair sem salvar?')) return;
@@ -1876,20 +1876,36 @@ function telaAcareacoes() {
   $('conteudo').innerHTML = cabecalho('Acareações', '<span id="acSub"></span>', '<button class="btn" id="acAtualizar" type="button">Atualizar</button>') + '<div id="acCorpo">' + esqueleto() + '</div>';
   $('acAtualizar').addEventListener('click', () => carregarAC(false));
   clearInterval(timerAC);
-  timerAC = setInterval(() => { if (E.aba === 'acareacoes' && !document.hidden) carregarAC(true); }, 20000);
+  timerAC = setInterval(() => { if (E.aba === 'acareacoes' && !document.hidden) carregarAC(true); }, 60000) // 1.32.0: era 20 s;
   carregarAC(false);
 }
 async function carregarAC(silencioso) {
   const meu = ++tokenAC;
   try {
-    const [r, rb] = await Promise.all([
-      lerTudo('/rest/v1/acareacoes?select=*&order=atualizado_em.desc', 10),
+    // 1.32.0: antes baixava o histórico inteiro de acareações a cada 20 s. Agora, com a tela já carregada,
+    // traz só o que mudou nos últimos minutos e junta; o histórico inteiro só ao abrir e a cada 10 min.
+    const completo = !silencioso || !dadosAC || !dadosAC.linhas.length || Date.now() - (dadosAC.cheioEm || 0) > 600000;
+    let ateIso = '';
+    if (!completo) {
+      const maior = dadosAC.linhas.reduce((m, x) => (x.atualizado_em > m ? x.atualizado_em : m), '');
+      ateIso = new Date((Date.parse(maior) || Date.now()) - 120000).toISOString();
+    }
+    const [r0, rb] = await Promise.all([
+      completo
+        ? lerTudo('/rest/v1/acareacoes?select=*&order=atualizado_em.desc', 10)
+        : lerTudo('/rest/v1/acareacoes?select=*&atualizado_em=gte.' + encodeURIComponent(ateIso) + '&order=atualizado_em.desc', 2),
       api('GET', '/rest/v1/acareacao_robo?select=*&id=eq.1').catch(() => null)]);
     if (meu !== tokenAC || !$('acCorpo')) return;
+    let r = r0;
+    if (!completo) {
+      const porAwb = new Map(dadosAC.linhas.map((x) => [x.awb, x]));
+      for (const x of r0.itens) porAwb.set(x.awb, x);
+      r = { itens: [...porAwb.values()].sort((a, b) => (a.atualizado_em < b.atualizado_em ? 1 : -1)), completo: dadosAC.completo };
+    }
     const robo = Array.isArray(rb) && rb.length ? rb[0] : null;
     const assin = r.itens.length + '|' + (r.itens[0] ? r.itens[0].atualizado_em : '') + '|' + r.itens.reduce((n, x) => n + (x.obs ? 1 : 0), 0) + '|' + (robo ? robo.atualizado_em + robo.estado : '') + '|' + Math.floor(Date.now() / 300000);
     if (silencioso && dadosAC && dadosAC.assin === assin) return; // nada novo: não redesenha (preserva busca e foco)
-    dadosAC = { linhas: r.itens, completo: r.completo, assin, robo, semRobo: rb === null };
+    dadosAC = { linhas: r.itens, completo: r.completo, assin, robo, semRobo: rb === null, cheioEm: completo ? Date.now() : (dadosAC && dadosAC.cheioEm) || Date.now() };
     const ult = r.itens[0];
     $('acSub').textContent = ult ? 'Última atualização: ' + dataBR(ult.atualizado_em) + ' às ' + horaCurta(ult.atualizado_em) + ' · ' + r.itens.length + ' pacote(s) no histórico' : '';
     desenharAC();
@@ -1989,7 +2005,7 @@ function telaNaoRecebidos() {
   $('nrAtualizar').addEventListener('click', () => carregarNR(false));
   clearInterval(timerNR);
   // O tempo real avisa na hora; este relógio é só a rede de segurança.
-  timerNR = setInterval(() => { if (E.aba === 'naorecebidos' && !document.hidden) carregarNR(true); }, 30000);
+  timerNR = setInterval(() => { if (E.aba === 'naorecebidos' && !document.hidden) carregarNR(true); }, 60000) // 1.32.0: era 30 s;
   mostrarVivo();
   carregarNR(false);
 }
@@ -2445,7 +2461,7 @@ function telaBacklog() {
   $('conteudo').innerHTML = cabecalho('Backlog', '<span id="blSub"></span>', '<button class="btn" id="blAtualizar" type="button">Atualizar</button>') + '<div id="blCorpo">' + esqueleto() + '</div>';
   $('blAtualizar').addEventListener('click', () => carregarBL(false));
   clearInterval(timerBL);
-  timerBL = setInterval(() => { if (E.aba === 'backlog' && !document.hidden) carregarBL(true); }, 20000);
+  timerBL = setInterval(() => { if (E.aba === 'backlog' && !document.hidden) carregarBL(true); }, 60000) // 1.32.0: era 20 s;
   carregarBL(false);
 }
 async function carregarBL(silencioso) {
@@ -3710,7 +3726,7 @@ function telaChegada() {
   $('cheAtalhos').addEventListener('click', (e) => { const b = e.target.closest('button[data-d]'); if (!b) return; estChe.dia = b.dataset.d === 'hoje' ? hojeSP() : somarDias(hojeSP(), -1); $('cheDia').value = estChe.dia; estChe.abertas.clear(); carregarChegada(false); });
   $('cheAtualizar').addEventListener('click', () => carregarChegada(false));
   clearInterval(timerChe);
-  timerChe = setInterval(() => { if (E.aba === 'chegada' && !document.hidden) carregarChegada(true); }, 30000);
+  timerChe = setInterval(() => { if (E.aba === 'chegada' && !document.hidden) carregarChegada(true); }, 60000) // 1.32.0: era 30 s;
   carregarChegada(false);
 }
 async function carregarChegada(silencioso) {

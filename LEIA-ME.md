@@ -1,3 +1,10 @@
+## 1.32.0: menos tráfego no Supabase
+- Acareações: com a tela aberta, traz só o que mudou e junta (o histórico inteiro ao abrir e a cada 10 min).
+  Atualiza a cada 1 min (era 20 s).
+- Chegada, Não recebidos e Backlog: a cada 1 min (eram 30 s / 30 s / 20 s).
+- Alertas de saca: a cada 3 min (era 1 min). Conferência de extravio no fundo: a cada 10 min (era 3 min);
+  na própria tela Extravio continua como antes.
+
 ## 1.31.1: produto do pacote aparece sozinho, com o nome completo
 - O nome do produto agora é lido sozinho na **pesquisa de pacotes** do iMile (campo "sku"), a mesma consulta do
   endereço, **sem gastar a cota de 700/dia** do rastreamento. Conferido: é o mesmo texto do "Nome do produto" do
