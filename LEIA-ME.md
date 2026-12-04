@@ -1,3 +1,12 @@
+## 1.33.0: Vencimentos no painel e iPhone
+- Nova tela **Vencimentos** (menu Operação e barra de baixo no celular): a mesma lista da extensão, separada por
+  motorista (do que tem mais vencimentos para o que tem menos), com a mesma mensagem, botão **Copiar** e botão
+  **WhatsApp** (no iPhone abre o app com a mensagem pronta). Telefone e "avisado" iguais aos do app e da extensão.
+- **Atualizar** pede ao computador da extensão uma leitura nova do iMile (1 a 2 min). Precisa da extensão 3.44.0 e
+  do script 33.
+- iPhone: "Adicionar à Tela de Início" abre como app; altura de tela certa no Safari; números não viram link de
+  telefone. Testado em tela de iPhone 13 e iPhone SE: nenhuma tela passa da largura.
+
 ## 1.32.0: menos tráfego no Supabase
 - Acareações: com a tela aberta, traz só o que mudou e junta (o histórico inteiro ao abrir e a cada 10 min).
   Atualiza a cada 1 min (era 20 s).

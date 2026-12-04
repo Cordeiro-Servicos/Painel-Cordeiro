@@ -7,6 +7,12 @@
 <!-- 1.30: só fala com o Supabase da Cordeiro e com as fontes do Google. Scripts e estilos vêm do próprio arquivo. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https://vyweddtvpxnmuofmfghz.supabase.co; connect-src https://vyweddtvpxnmuofmfghz.supabase.co wss://vyweddtvpxnmuofmfghz.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'" />
 <meta name="color-scheme" content="light dark" />
+<!-- 1.33.0: no iPhone, "Adicionar à Tela de Início" abre o painel como app (sem a barra do Safari). -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Cordeiro" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="format-detection" content="telephone=no" />
 <title>Painel Cordeiro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -51,8 +57,8 @@ h1, h2, h3 { margin:0; }
 .larga { font-stretch:112%; }
 
 /* ---------- Estrutura ---------- */
-.shell { display:grid; grid-template-columns:240px minmax(0,1fr); min-height:100vh; }
-.lateral { background:var(--lateral); color:#F2F6FA; display:flex; flex-direction:column; position:sticky; top:0; height:100vh; padding:22px 14px 0; }
+.shell { display:grid; grid-template-columns:240px minmax(0,1fr); min-height:100vh; min-height:100dvh; }
+.lateral { background:var(--lateral); color:#F2F6FA; display:flex; flex-direction:column; position:sticky; top:0; height:100vh; height:100dvh; padding:22px 14px 0; }
 .marca { padding:0 8px 26px; display:flex; align-items:center; gap:11px; }
 .marca img { border-radius:10px; flex:none; }
 .marca b { display:block; font-size:19px; font-weight:900; font-stretch:112%; letter-spacing:.5px; line-height:1; }
@@ -777,6 +783,23 @@ a.awb.visto{text-decoration:underline line-through;opacity:.62}
 .membros-saca li{display:flex;align-items:center;gap:8px}
 .membros-saca li .n{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums}
 .membros-saca li.saiu{opacity:.6}
+/* 1.33.0 — Vencimentos (cartão por motorista, igual à extensão) */
+main .tiles.vc-tiles{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:10px}
+.vc-filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.vc-filtros .busca-in{flex:1 1 220px;min-width:0}
+.vc-mot{padding:14px 16px}
+.vc-topo{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.vc-nome{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;min-width:0}
+.vc-nome b{font-size:15.5px;overflow-wrap:anywhere}
+.vc-cont{font-weight:700;color:var(--tinta-2);white-space:nowrap}
+.vc-linha{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.vc-tel{flex:1 1 200px;min-width:0;font-size:16px;padding:10px 12px;border:1px solid var(--linha);border-radius:10px;background:var(--superficie);color:var(--tinta)}
+.vc-linha .btn{min-height:44px}
+.vc-wpp{background:#128C4A;border-color:#128C4A;color:#fff}
+.vc-lote{margin-top:6px}
+.vc-ver{margin-top:8px;background:none;border:0;padding:6px 0;color:var(--tinta-2);font:inherit;font-weight:700;cursor:pointer;min-height:36px}
+.vc-previa{margin:6px 0 0;padding:12px;background:var(--superficie-2);border:1px solid var(--linha);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.45 ui-monospace,Menlo,Consolas,monospace;max-height:420px;overflow:auto;-webkit-user-select:text;user-select:text}
+@media (max-width:560px){main .tiles.vc-tiles{gap:8px}main .tiles.vc-tiles .tile{padding:11px 12px;gap:3px}main .tiles.vc-tiles .tile b{font-size:24px}main .tiles.vc-tiles .tile>span:first-child{font-size:11.5px}.vc-linha .btn{flex:1 1 auto}.vc-mot{padding:12px 14px}}
 </style>
 <link rel="icon" type="image/png" href="data:image/png;base64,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" />
 <link rel="apple-touch-icon" href="data:image/png;base64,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" />
@@ -819,7 +842,7 @@ a.awb.visto{text-decoration:underline line-through;opacity:.62}
     <div class="nav-empty" id="navVazio" hidden>Nenhuma seção encontrada.</div>
     <div class="lateral-pe">
       <div class="eu"><span class="av" id="euAv"></span><div><b id="euNome"></b><span id="quemSou"></span></div></div>
-      <div class="sub" style="color:var(--lateral-tinta);font-size:11px;text-align:center" id="versaoPainel">Painel 1.32.0</div>
+      <div class="sub" style="color:var(--lateral-tinta);font-size:11px;text-align:center" id="versaoPainel">Painel 1.33.0</div>
       <div class="pe-botoes"><button id="btnTema" class="btn-lat" type="button">Tema auto</button><button id="btnSair" class="btn-lat" type="button">Sair</button></div>
       <button id="btnRecolher" class="btn-lat recolher" type="button" aria-controls="menuLateral" aria-expanded="true" title="Recolher o menu (Ctrl+B)"><span aria-hidden="true">«</span> <span class="rotulo">Recolher menu</span></button>
     </div>
@@ -1311,6 +1334,7 @@ ICONES.chegada = '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><pat
 ICONES.meta = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg>';
 ICONES.mapa = '<svg viewBox="0 0 24 24"><path d="M9 4.5l-5 2v13l5-2 6 2 5-2v-13l-5 2-6-2z"/><path d="M9 4.5v13M15 6.5v13"/></svg>';
 ICONES.fechamento = '<svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 9l2 2 4-4.5M8.5 15.5h7"/></svg>';
+ICONES.vencimentos = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M12 12.5v3l2 1.2"/></svg>';
 const ABAS = [
   { id:'painel', nome:'Painel do dia', curto:'Painel', papeis:TODOS, grupo:'Operação' },
   { id:'mapa', nome:'Mapa da operação', curto:'Mapa', papeis:TODOS, grupo:'Operação' },
@@ -1318,6 +1342,7 @@ const ABAS = [
   { id:'chegada', nome:'Chegada e conciliação', curto:'Chegada', papeis:TODOS, grupo:'Operação' },
   { id:'sacas', nome:'Sacas', curto:'Sacas', papeis:TODOS, grupo:'Operação' },
   { id:'extravio', nome:'Risco de extravio', curto:'Extravio', papeis:GESTAO, grupo:'Operação' },
+  { id:'vencimentos', nome:'Vencimentos', curto:'Vencim.', papeis:TODOS, grupo:'Operação' },
   { id:'motoristas', nome:'Motoristas e rotas', curto:'Rotas', papeis:TODOS, grupo:'Operação' },
   { id:'produtividade', nome:'Produtividade', curto:'Produtiv.', papeis:TODOS, grupo:'Acompanhamento' },
   { id:'bipagem', nome:'Bipagem e histórico', curto:'Bipagem', papeis:TODOS, grupo:'Acompanhamento' },
@@ -1386,8 +1411,8 @@ async function iniciarApp() {
   montarNavInferior(lista);
   irPara(window.ABAS_OK.includes(E.aba) || SUBTELAS[E.aba] ? E.aba : lista[0].id);
   iniciarTempoReal();
-  verificarExtravios(false); clearInterval(window.timerExtravioGlobal); window.timerExtravioGlobal = setInterval(() => { if (!document.hidden && E.sessao && E.aba !== 'extravio') verificarExtravios(false); }, 600000) // 1.32.0: era 3 min (a tela Extravio tem o seu);
-  verificarAlertasSaca(); clearInterval(window.timerAlertaSaca); window.timerAlertaSaca = setInterval(() => { if (!document.hidden && E.sessao) verificarAlertasSaca(); }, 180000) // 1.32.0: era 1 min;
+  verificarExtravios(false); clearInterval(window.timerExtravioGlobal); window.timerExtravioGlobal = setInterval(() => { if (!document.hidden && E.sessao && E.aba !== 'extravio') verificarExtravios(false); }, 600000); // 1.32.0: era 3 min (a tela Extravio tem o seu)
+  verificarAlertasSaca(); clearInterval(window.timerAlertaSaca); window.timerAlertaSaca = setInterval(() => { if (!document.hidden && E.sessao) verificarAlertasSaca(); }, 180000); // 1.32.0: era 1 min
 }
 function irPara(id, arg) {
   if (uxTemEdicao() && !confirm('Há alterações ainda não salvas nesta tela. Sair sem salvar?')) return;
@@ -1406,7 +1431,7 @@ function irPara(id, arg) {
   const nav = id === 'produtividade' ? id : (SUBTELAS[id] ? 'bipagem' : id);
   document.querySelectorAll('#abas button').forEach((b) => b.setAttribute('aria-current', b.dataset.aba === nav ? 'page' : 'false'));
   const mapa = { painel: telaPainel, motoristas: telaMotoristas, produtividade: telaProdutividade, problemas: telaProblemas, pacote: telaPacote, fechamento: telaFechamento,
-    acareacoes: telaAcareacoes, sacas: telaSacas, extravio: telaExtravio, meta: telaMeta, chegada: telaChegada, naorecebidos: telaNaoRecebidos, backlog: telaBacklog,
+    acareacoes: telaAcareacoes, sacas: telaSacas, extravio: telaExtravio, meta: telaMeta, chegada: telaChegada, naorecebidos: telaNaoRecebidos, backlog: telaBacklog, vencimentos: telaVencimentos,
     cobrancas: telaCobrancas, locais: telaLocais, equipe: telaEquipe, aovivo: telaAoVivo, mapa: telaMapa };
   $('conteudo').innerHTML = '';
   window.scrollTo(0, 0);
@@ -1876,7 +1901,7 @@ function telaAcareacoes() {
   $('conteudo').innerHTML = cabecalho('Acareações', '<span id="acSub"></span>', '<button class="btn" id="acAtualizar" type="button">Atualizar</button>') + '<div id="acCorpo">' + esqueleto() + '</div>';
   $('acAtualizar').addEventListener('click', () => carregarAC(false));
   clearInterval(timerAC);
-  timerAC = setInterval(() => { if (E.aba === 'acareacoes' && !document.hidden) carregarAC(true); }, 60000) // 1.32.0: era 20 s;
+  timerAC = setInterval(() => { if (E.aba === 'acareacoes' && !document.hidden) carregarAC(true); }, 60000); // 1.32.0: era 20 s
   carregarAC(false);
 }
 async function carregarAC(silencioso) {
@@ -2005,7 +2030,7 @@ function telaNaoRecebidos() {
   $('nrAtualizar').addEventListener('click', () => carregarNR(false));
   clearInterval(timerNR);
   // O tempo real avisa na hora; este relógio é só a rede de segurança.
-  timerNR = setInterval(() => { if (E.aba === 'naorecebidos' && !document.hidden) carregarNR(true); }, 60000) // 1.32.0: era 30 s;
+  timerNR = setInterval(() => { if (E.aba === 'naorecebidos' && !document.hidden) carregarNR(true); }, 60000); // 1.32.0: era 30 s
   mostrarVivo();
   carregarNR(false);
 }
@@ -2461,7 +2486,7 @@ function telaBacklog() {
   $('conteudo').innerHTML = cabecalho('Backlog', '<span id="blSub"></span>', '<button class="btn" id="blAtualizar" type="button">Atualizar</button>') + '<div id="blCorpo">' + esqueleto() + '</div>';
   $('blAtualizar').addEventListener('click', () => carregarBL(false));
   clearInterval(timerBL);
-  timerBL = setInterval(() => { if (E.aba === 'backlog' && !document.hidden) carregarBL(true); }, 60000) // 1.32.0: era 20 s;
+  timerBL = setInterval(() => { if (E.aba === 'backlog' && !document.hidden) carregarBL(true); }, 60000); // 1.32.0: era 20 s
   carregarBL(false);
 }
 async function carregarBL(silencioso) {
@@ -2574,6 +2599,252 @@ function desenharBL() {
   B.querySelectorAll('button[data-awbs]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const x = grupos.find((y) => y.g.chave === b.dataset.awbs); if (x) copiar(x.ps.map((p) => p.awb).join('\n'), 'Códigos copiados'); }));
   $('blCsv').addEventListener('click', () => baixar('backlog-' + dadosBL.foto.gerado_em.slice(0, 10) + (filtrando ? '-filtrado' : '') + '.csv', paraCsv(['AWB', 'Motorista', 'Código', 'Dias', 'Cidade', 'Bairro', 'Erro de rota', 'Situação', 'Última observação'],
     ordenados.map((p) => { const o = ultimaObs(p.awb); return [p.awb, p.g.nome, p.g.codigo, p.dias, p.cidade, p.bairro, p.erro ? 'sim' : '', o ? (SITUACOES_BL[o.situacao] || SITUACOES_BL.outro)[0] : '', o ? o.texto : '']; }))));
+}
+
+/* ===================== VENCIMENTOS (1.33.0) =====================
+   A mesma lista do "Vencimentos do dia" da extensão, para quem está no celular (iPhone): separada por
+   motorista, com a mensagem pronta para copiar ou abrir no WhatsApp. Os dados vêm da foto que a extensão
+   grava (script 33); "Atualizar" pede uma leitura nova ao computador da extensão. Telefones e "avisado"
+   são os mesmos do app e da extensão (script 19). */
+const VC_MAX_POR_MENSAGEM = 25; // igual à extensão
+const VC_PRAZOS = [{ max: 0, nome: 'Hoje' }, { max: 1, nome: 'Até amanhã' }, { max: 3, nome: 'Até 3 dias' }];
+const estVC = { prazo: 0, busca: '', abertos: new Set(), pedido: null };
+let dadosVC = null, tokenVC = 0, timerVC = null;
+
+// ---- regras iguais às da extensão (relatorio.js): não mude uma sem mudar a outra ----
+function vcPrimeiroNome(nomeCompleto) {
+  const semCidade = String(nomeCompleto || '').replace(/^\([^)]*\)\s*/, '');
+  return semCidade.trim().split(/\s+/)[0] || nomeCompleto;
+}
+function vcSaudacao(agora) {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(agora || new Date()));
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+}
+function vcMensagens(motorista, itens, agora) {
+  const saudacao = vcSaudacao(agora);
+  const blocos = [];
+  const soVenceHoje = itens.every((item) => (item.diasRestantes ?? 0) === 0);
+  const frase = soVenceHoje
+    ? 'Esses são os *vencimentos do dia* e precisam de baixa hoje. ⚠️'
+    : 'Esses são os *próximos vencimentos*. O prazo de cada um está ao lado. ⚠️';
+  const totalPartes = Math.ceil(itens.length / VC_MAX_POR_MENSAGEM);
+  for (let i = 0; i < itens.length; i += VC_MAX_POR_MENSAGEM) {
+    const fatia = itens.slice(i, i + VC_MAX_POR_MENSAGEM);
+    const parte = Math.floor(i / VC_MAX_POR_MENSAGEM) + 1;
+    const cabecalho = parte === 1
+      ? `${saudacao}, ${vcPrimeiroNome(motorista)}!\n${frase}\n` + (totalPartes > 1 ? `_(parte ${parte} de ${totalPartes})_\n` : '') + '\n'
+      : `_(parte ${parte} de ${totalPartes})_\n\n`;
+    const corpo = fatia.map((item, indice) => {
+      const local = [item.bairro, item.cidade].filter(Boolean).join(', ');
+      const dias = item.diasRestantes ?? 0;
+      const prazo = soVenceHoje ? '' : dias === 0 ? 'hoje' : dias === 1 ? '1 dia' : `${dias} dias`;
+      return `${i + indice + 1}. ${[`*${item.waybillNo}*`, item.endereco, local, prazo].filter(Boolean).join(' — ')}`;
+    }).join('\n');
+    blocos.push(cabecalho + corpo + `\nTotal: ${itens.length} pacote(s).`);
+  }
+  return blocos;
+}
+// Motoristas: do que tem MAIS vencimentos para o que tem menos. Pacotes: prazo, cidade, bairro, endereço.
+function vcAgrupar(lista) {
+  const mapa = new Map();
+  lista.forEach((item) => {
+    const chave = item.motoristaId || item.motorista;
+    if (!mapa.has(chave)) mapa.set(chave, { motorista: item.motorista, id: item.motoristaId, itens: [] });
+    mapa.get(chave).itens.push(item);
+  });
+  const comparar = (a, b) => String(a || '').localeCompare(String(b || ''), 'pt-BR', { sensitivity: 'base', numeric: true });
+  mapa.forEach((g) => g.itens.sort((a, b) => (a.diasRestantes ?? 0) - (b.diasRestantes ?? 0) || comparar(a.cidade, b.cidade) || comparar(a.bairro, b.bairro) || comparar(a.endereco, b.endereco)));
+  return [...mapa.values()].sort((a, b) => b.itens.length - a.itens.length);
+}
+// Foto do banco ([awb, dias, motorista, id, cidade, bairro, endereco]) -> pacotes no formato da extensão.
+function vcDaFoto(itens) {
+  return (Array.isArray(itens) ? itens : []).filter(Array.isArray).map((x) => ({
+    waybillNo: String(x[0] || ''), diasRestantes: Number(x[1]) || 0, motorista: String(x[2] || 'Sem motorista'),
+    motoristaId: String(x[3] || ''), cidade: String(x[4] || ''), bairro: String(x[5] || ''), endereco: String(x[6] || ''),
+  })).filter((p) => p.waybillNo);
+}
+function vcLinkWhats(tel, texto) {
+  let n = String(tel || '').replace(/\D/g, '');
+  if (n.length <= 11) n = '55' + n;
+  return 'https://wa.me/' + n + '?text=' + encodeURIComponent(texto);
+}
+// Copiar que funciona também no iPhone (Safari antigo não tem clipboard.writeText).
+async function vcCopiar(texto) {
+  try { await navigator.clipboard.writeText(texto); return true; } catch (_) {}
+  const ta = document.createElement('textarea');
+  ta.value = texto; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.appendChild(ta);
+  const r = document.createRange(); r.selectNodeContents(ta);
+  const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); ta.setSelectionRange(0, texto.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+  ta.remove(); sel.removeAllRanges();
+  return ok;
+}
+
+function telaVencimentos() {
+  $('conteudo').innerHTML = cabecalho('Vencimentos', '<span id="vcSub"></span>', '<button class="btn main" id="vcAtualizar" type="button">Atualizar</button>') + '<div id="vcPedido" class="sub" aria-live="polite" style="margin:-8px 0 12px"></div><div id="vcCorpo">' + esqueleto() + '</div>';
+  $('vcAtualizar').addEventListener('click', vcPedirLeitura);
+  clearInterval(timerVC);
+  timerVC = setInterval(() => { if (E.aba === 'vencimentos' && !document.hidden) carregarVC(true); }, 60000);
+  vcMostrarPedido();
+  carregarVC(false);
+}
+async function carregarVC(silencioso) {
+  const meu = ++tokenVC;
+  try {
+    const hoje = hojeSP();
+    const meta = await api('GET', '/rest/v1/vencimentos_fotos?select=id,dia,gerada_em,gerada_por,total&order=gerada_em.desc&limit=1');
+    if (meu !== tokenVC || !$('vcCorpo')) return;
+    const mudou = !dadosVC || !meta || !meta[0] || dadosVC.foto.id !== meta[0].id;
+    const [f, tel, av] = await Promise.all([
+      mudou && meta && meta[0] ? api('GET', '/rest/v1/vencimentos_fotos?select=id,dia,gerada_em,gerada_por,total,itens&id=eq.' + eFiltroSeguro(meta[0].id)) : null,
+      !dadosVC || !silencioso ? api('GET', '/rest/v1/motoristas_telefones?select=motorista_id,telefone').catch(() => null) : null,
+      api('GET', '/rest/v1/vencimentos_avisos?select=motorista_id,avisado_em,por_nome,pacotes&dia=eq.' + hoje).catch(() => null),
+    ]);
+    if (meu !== tokenVC || !$('vcCorpo')) return;
+    if (!meta || !meta[0]) {
+      dadosVC = null; $('vcSub').textContent = '';
+      $('vcCorpo').innerHTML = '<div class="cartao"><div class="vazio"><b>Ainda não há vencimentos no painel</b>Toque em <b>Atualizar</b>: o computador com a extensão lê o Monitor de vencimento do iMile e manda para cá (1 a 2 minutos). Precisa da extensão 3.44.0 e do script 33 no Supabase.</div></div>';
+      return;
+    }
+    const antes = dadosVC;
+    dadosVC = {
+      foto: f && f[0] ? f[0] : antes.foto,
+      pacotes: f && f[0] ? vcDaFoto(f[0].itens) : antes.pacotes,
+      tel: tel ? Object.fromEntries(tel.map((x) => [x.motorista_id, x.telefone || ''])) : (antes ? antes.tel : {}),
+      avisos: av ? Object.fromEntries(av.map((x) => [x.motorista_id, x])) : (antes ? antes.avisos : {}),
+    };
+    // Não redesenha enquanto a pessoa digita um telefone.
+    if (silencioso && document.activeElement && document.activeElement.closest && document.activeElement.closest('#vcCorpo input')) return;
+    desenharVC();
+  } catch (e) {
+    if (meu !== tokenVC || !$('vcCorpo')) return;
+    const falta = e.status === 404 || e.codigo === '42P01' || e.codigo === 'PGRST205';
+    if (!silencioso || !dadosVC) $('vcCorpo').innerHTML = `<div class="cartao"><div class="vazio"><b>${falta ? 'Falta rodar o script 33' : 'Não consegui carregar'}</b>${falta ? 'Rode 33-vencimentos-no-painel.sql no SQL Editor do Supabase.' : esc(e.message)}</div></div>`;
+  }
+}
+function desenharVC() {
+  if (!dadosVC || !$('vcCorpo')) return;
+  const { foto, pacotes, tel, avisos } = dadosVC;
+  const hoje = hojeSP();
+  const doDia = foto.dia === hoje;
+  const prazo = VC_PRAZOS[estVC.prazo] || VC_PRAZOS[0];
+  const noPrazo = pacotes.filter((p) => p.diasRestantes <= prazo.max);
+  const q = semAcentoVC(estVC.busca.trim());
+  const grupos = vcAgrupar(noPrazo);
+  const vis = q ? grupos.filter((g) => semAcentoVC([g.motorista, ...g.itens.map((p) => [p.waybillNo, p.bairro, p.cidade, p.endereco].join(' '))].join(' ')).includes(q)) : grupos;
+  const vencemHoje = pacotes.filter((p) => p.diasRestantes === 0).length;
+  const avisados = grupos.filter((g) => g.id && avisos[g.id]).length;
+  $('vcSub').innerHTML = `Lido do iMile ${doDia ? 'hoje' : 'em ' + dataBR(foto.dia)} às <b>${FMT.hm.format(new Date(foto.gerada_em))}</b>${foto.gerada_por ? ' · ' + esc(nomeOperador(foto.gerada_por)) : ''}${doDia ? '' : ' · <span class="txt-erro">não é de hoje: toque em Atualizar</span>'}`;
+  const chipAviso = (g) => {
+    const a = g.id && avisos[g.id];
+    if (a) return `<span class="etq ok">Avisado ${FMT.hm.format(new Date(a.avisado_em))}${a.por_nome ? ' · ' + esc(a.por_nome) : ''}</span>`;
+    if (!(g.id && tel[g.id])) return '<span class="etq neutro">Sem telefone</span>';
+    return '<span class="etq divergencia">Não avisado</span>';
+  };
+  const cartao = (g) => {
+    const msgs = vcMensagens(g.motorista, g.itens);
+    const k = g.id || g.motorista;
+    const abre = estVC.abertos.has(k);
+    const t = (g.id && tel[g.id]) || '';
+    const hojeN = g.itens.filter((p) => p.diasRestantes === 0).length;
+    return `<article class="cartao vc-mot" data-k="${esc(k)}">
+      <div class="vc-topo"><div class="vc-nome"><b>${esc(g.motorista)}</b>${chipAviso(g)}</div><span class="vc-cont">${g.itens.length} pacote${g.itens.length === 1 ? '' : 's'}${prazo.max > 0 && hojeN ? ` · <span class="txt-erro">${hojeN} hoje</span>` : ''}</span></div>
+      <div class="vc-linha">
+        <input class="vc-tel" type="tel" inputmode="numeric" autocomplete="off" placeholder="DDD + número (ex: 73999887766)" value="${esc(t)}" data-tel="${esc(g.id || '')}" aria-label="WhatsApp de ${esc(g.motorista)}" ${g.id ? '' : 'disabled'} />
+        <button class="btn" type="button" data-copiar="${esc(k)}">Copiar${msgs.length > 1 ? ' (' + msgs.length + ')' : ''}</button>
+        ${msgs.map((m, i) => `<button class="btn vc-wpp" type="button" data-wpp="${esc(k)}" data-parte="${i}">WhatsApp${msgs.length > 1 ? ' ' + (i + 1) + '/' + msgs.length : ''}</button>`).join('')}
+      </div>
+      ${msgs.length > 1 ? `<div class="sub vc-lote">Lista longa: vai em ${msgs.length} mensagens (uma por botão).</div>` : ''}
+      <button type="button" class="vc-ver" data-ver="${esc(k)}" aria-expanded="${abre}">${abre ? '▾ Esconder a mensagem' : '▸ Ver a mensagem'}</button>
+      ${abre ? `<pre class="vc-previa">${esc(msgs.join('\n\n———\n\n'))}</pre>` : ''}
+    </article>`;
+  };
+  $('vcCorpo').innerHTML = `
+    <div class="tiles vc-tiles">
+      <div class="tile erro"><span>Vencem hoje</span><b>${vencemHoje}</b><small>pacotes</small></div>
+      <div class="tile"><span>Motoristas</span><b>${grupos.length}</b><small>${esc(prazo.nome.toLowerCase())}</small></div>
+      <div class="tile ${avisados === grupos.length && grupos.length ? 'ok' : ''}"><span>Avisados</span><b>${avisados}/${grupos.length}</b><small>hoje</small></div>
+    </div>
+    <section class="cartao vc-filtros">
+      <div class="seg" id="vcSeg" role="group" aria-label="Prazo">${VC_PRAZOS.map((x, i) => `<button type="button" data-p="${i}" aria-pressed="${estVC.prazo === i}">${esc(x.nome)}</button>`).join('')}</div>
+      <label class="busca-in"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="vcBusca" type="search" placeholder="Motorista, AWB ou bairro" aria-label="Buscar nos vencimentos" value="${esc(estVC.busca)}" /></label>
+    </section>
+    ${vis.length ? vis.map(cartao).join('') : `<div class="cartao"><div class="vazio"><b>${grupos.length ? 'Nada encontrado' : 'Nenhum vencimento'}</b>${grupos.length ? 'Nenhum motorista ou pacote com essa busca.' : 'O iMile não tinha pacotes nesse prazo na última leitura.'}</div></div>`}`;
+  const B = $('vcCorpo');
+  const achar = (k) => vis.find((g) => (g.id || g.motorista) === k);
+  $('vcSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-p]'); if (b) { estVC.prazo = Number(b.dataset.p); desenharVC(); } });
+  $('vcBusca').addEventListener('input', (e) => { estVC.busca = e.target.value; const pos = e.target.selectionStart; desenharVC(); const n = $('vcBusca'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} });
+  B.querySelectorAll('[data-ver]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.ver; if (estVC.abertos.has(k)) estVC.abertos.delete(k); else estVC.abertos.add(k); desenharVC(); }));
+  B.querySelectorAll('[data-copiar]').forEach((b) => b.addEventListener('click', async () => {
+    const g = achar(b.dataset.copiar); if (!g) return;
+    const ok = await vcCopiar(vcMensagens(g.motorista, g.itens).join('\n\n———\n\n'));
+    aviso(ok ? 'Mensagem copiada. É só colar no WhatsApp.' : 'Não consegui copiar: toque em "Ver a mensagem" e copie à mão.', !ok);
+  }));
+  B.querySelectorAll('input[data-tel]').forEach((inp) => {
+    const salvar = async () => {
+      const id = inp.dataset.tel, so = inp.value.replace(/\D/g, '');
+      if (!id || (dadosVC.tel[id] || '') === so) return;
+      const g = vis.find((x) => x.id === id);
+      try {
+        await api('POST', '/rest/v1/motoristas_telefones?on_conflict=motorista_id', [{ motorista_id: id, nome: g ? g.motorista : '', telefone: so }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+        dadosVC.tel[id] = so; aviso('Telefone salvo (vale para o app e a extensão também).');
+      } catch (e) { aviso('Não consegui salvar o telefone: ' + e.message, true); }
+    };
+    inp.addEventListener('change', salvar); inp.addEventListener('blur', salvar);
+  });
+  B.querySelectorAll('[data-wpp]').forEach((b) => b.addEventListener('click', async () => {
+    const g = achar(b.dataset.wpp); if (!g) return;
+    const inp = B.querySelector(`input[data-tel="${CSS.escape(g.id || '')}"]`);
+    const numero = ((inp && inp.value) || (g.id && dadosVC.tel[g.id]) || '').replace(/\D/g, '');
+    if (!numero) { if (inp) inp.focus(); aviso(`Informe o WhatsApp de ${vcPrimeiroNome(g.motorista)} para abrir a conversa.`, true); return; }
+    const msgs = vcMensagens(g.motorista, g.itens);
+    // Abre o WhatsApp (no iPhone, abre o app) com a mensagem pronta; a pessoa confere e envia.
+    window.open(vcLinkWhats(numero, msgs[Number(b.dataset.parte) || 0]), '_blank', 'noopener');
+    if (g.id) {
+      try {
+        if ((dadosVC.tel[g.id] || '') !== numero) { await api('POST', '/rest/v1/motoristas_telefones?on_conflict=motorista_id', [{ motorista_id: g.id, nome: g.motorista, telefone: numero }], { Prefer: 'resolution=merge-duplicates,return=minimal' }); dadosVC.tel[g.id] = numero; }
+        const a = { dia: hojeSP(), motorista_id: g.id, nome: g.motorista, pacotes: g.itens.length, por_nome: nomePerfil(E.perfil), avisado_em: new Date().toISOString() };
+        await api('POST', '/rest/v1/vencimentos_avisos?on_conflict=dia,motorista_id', [a], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+        dadosVC.avisos[g.id] = a; desenharVC();
+      } catch (_) { /* o WhatsApp já abriu; o "avisado" volta na próxima vez */ }
+    }
+  }));
+}
+function semAcentoVC(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function vcMostrarPedido() {
+  const el = $('vcPedido'); if (!el) return;
+  const p = estVC.pedido;
+  el.textContent = !p ? '' : p.status === 'pendente' || p.status === 'atendendo' ? 'Pedindo ao computador da extensão para ler o iMile… (1 a 2 min)' : p.texto || '';
+  el.className = 'sub' + (p && p.status === 'falhou' ? ' txt-erro' : '');
+  const b = $('vcAtualizar'); if (b) { b.disabled = !!(p && (p.status === 'pendente' || p.status === 'atendendo')); b.textContent = b.disabled ? 'Atualizando…' : 'Atualizar'; }
+}
+async function vcPedirLeitura() {
+  if (estVC.pedido && (estVC.pedido.status === 'pendente' || estVC.pedido.status === 'atendendo')) return;
+  try {
+    const r = await api('POST', '/rest/v1/rpc/pedir_coleta', { p_tipo: 'vencimentos' });
+    estVC.pedido = { id: r.id, status: r.status || 'pendente', texto: '' };
+  } catch (e) {
+    estVC.pedido = { status: 'falhou', texto: /inválido|22023/.test(e.message + (e.codigo || '')) || e.status === 404 ? 'Falta rodar o script 33-vencimentos-no-painel.sql no Supabase.' : 'Não deu para pedir agora: ' + e.message };
+  }
+  vcMostrarPedido();
+  const id = estVC.pedido.id; if (!id) return;
+  const inicio = Date.now();
+  while (estVC.pedido && estVC.pedido.id === id && Date.now() - inicio < 6 * 60000) {
+    await new Promise((ok) => setTimeout(ok, 5000));
+    let x = null;
+    try { const r = await api('GET', '/rest/v1/pedidos_coleta?select=status,resposta,atendido_em&id=eq.' + eFiltroSeguro(id)); x = r && r[0]; } catch (_) { continue; }
+    if (!x || x.status === 'pendente' || x.status === 'atendendo') { if (x) { estVC.pedido.status = x.status; vcMostrarPedido(); } continue; }
+    const motivo = x.resposta && (x.resposta.texto || x.resposta.erro) ? String(x.resposta.texto || x.resposta.erro) : '';
+    estVC.pedido = { id, status: x.status, texto: x.status === 'atendido' ? 'Atualizado: ' + motivo : 'Não atualizou' + (motivo ? ': ' + motivo : '.') };
+    vcMostrarPedido();
+    if (x.status === 'atendido' && E.aba === 'vencimentos') carregarVC(false);
+    return;
+  }
+  if (estVC.pedido && estVC.pedido.id === id) {
+    estVC.pedido = { id, status: 'falhou', texto: 'Nenhum computador com a extensão respondeu. Confira se o PC está ligado, com o Chrome e o iMile abertos e “Manter sempre atualizado” ligado.' };
+    vcMostrarPedido();
+  }
 }
 
 /* ===================== ERROS E DIVERGÊNCIAS ===================== */
@@ -3726,7 +3997,7 @@ function telaChegada() {
   $('cheAtalhos').addEventListener('click', (e) => { const b = e.target.closest('button[data-d]'); if (!b) return; estChe.dia = b.dataset.d === 'hoje' ? hojeSP() : somarDias(hojeSP(), -1); $('cheDia').value = estChe.dia; estChe.abertas.clear(); carregarChegada(false); });
   $('cheAtualizar').addEventListener('click', () => carregarChegada(false));
   clearInterval(timerChe);
-  timerChe = setInterval(() => { if (E.aba === 'chegada' && !document.hidden) carregarChegada(true); }, 60000) // 1.32.0: era 30 s;
+  timerChe = setInterval(() => { if (E.aba === 'chegada' && !document.hidden) carregarChegada(true); }, 60000); // 1.32.0: era 30 s
   carregarChegada(false);
 }
 async function carregarChegada(silencioso) {
@@ -4360,6 +4631,7 @@ function uxFecharMenu() {
   if (aberto && uxMenuOrigem?.isConnected) uxMenuOrigem.focus();
 }
 const NAVINF_IC = {
+  vencimentos: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M12 12.5v3l2 1.2"/></svg>',
   painel: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
   motoristas: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/></svg>',
   chegada: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>',
@@ -4369,8 +4641,9 @@ const NAVINF_IC = {
 };
 function montarNavInferior(lista) {
   const nav = $('navInferior'); if (!nav) return;
-  const ids = ['painel', 'motoristas', 'chegada', 'extravio', 'bipagem'].filter((i) => lista.some((a) => a.id === i)).slice(0, 4);
-  const curto = { painel: 'Painel', motoristas: 'Rotas', chegada: 'Chegada', extravio: 'Extravio', bipagem: 'Bipagem' };
+  // 1.33.0: Vencimentos na barra de baixo (uso no celular/iPhone).
+  const ids = ['painel', 'vencimentos', 'chegada', 'extravio', 'motoristas', 'bipagem'].filter((i) => lista.some((a) => a.id === i)).slice(0, 4);
+  const curto = { painel: 'Painel', vencimentos: 'Vencim.', motoristas: 'Rotas', chegada: 'Chegada', extravio: 'Extravio', bipagem: 'Bipagem' };
   nav.innerHTML = ids.map((i) => `<button type="button" data-ni="${i}" aria-current="false">${NAVINF_IC[i]}${i === 'extravio' ? '<span class="ni-bd" hidden></span>' : ''}<span>${curto[i]}</span></button>`).join('') +
     `<button type="button" data-mais aria-haspopup="dialog">${NAVINF_IC.mais}<span>Mais</span></button>`;
   nav.style.setProperty('--ni-n', ids.length + 1);
