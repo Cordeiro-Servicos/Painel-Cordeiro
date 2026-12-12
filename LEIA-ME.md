@@ -1,3 +1,25 @@
+## 1.34.0: Atualizar agora em cada módulo, câmera no Backlog, data na linha do tempo e menos tráfego (rode o `34-economia-e-leituras-remotas.sql`)
+- **Linha do tempo do pacote** (gaveta): cada movimentação mostra dia e hora (`DD/MM/AAAA HH:mm`), em ordem.
+  Registro sem data válida aparece como "Data indisponível" sem quebrar a lista.
+- **Câmera na busca do Backlog:** botão ao lado da busca. Lê código de barras (Code 128, EAN, ITF…) e QR com a
+  câmera traseira; ao ler, preenche a busca, filtra e fecha a câmera na hora. Sem permissão: aviso claro, e dá
+  para digitar o código. O leitor é o arquivo `html5-qrcode.min.js` (Apache 2.0, licença em
+  `html5-qrcode-LICENSE.txt`): **suba os dois arquivos junto com o index.html**.
+- **↻ Atualizar agora** em Backlog, Não recebidos, Acareações, Vencimentos e SLA. Pede ao computador com a
+  extensão (3.46.0) para ler o iMile:
+  - em até **25 s** a tela diz se algum computador **aceitou** ("O computador aceitou e está lendo o iMile",
+    com o nome de quem aceitou) ou **não** ("Computador offline ou extensão inativa no momento");
+  - depois acompanha até a leitura terminar e recarrega o módulo sozinha;
+  - o automático e o clique nunca leem ao mesmo tempo: o botão fica travado ("Atualizando…") e libera sempre;
+  - ao lado do título aparece a hora da última leitura do iMile e "conferido às", a última vez que a tela
+    conferiu o banco.
+- **Painel aberto no computador da extensão** acorda a extensão na hora quando chega um pedido do celular.
+- **Nuvem em pausa:** se o Supabase pausar o banco pelo limite do plano grátis, aparece uma faixa no topo
+  explicando (o app e a extensão continuam bipando e guardam os bipes).
+- **Menos tráfego (plano A):** Chegada traz só os pacotes que mudaram (o dia inteiro ao abrir e a cada 15 min);
+  Não recebidos traz só os encontrados novos; Extravio traz só as linhas novas do log da reatribuição (antes
+  eram 1.000 linhas a cada 2 min, e a cada 4 s durante uma rodada).
+
 ## 1.33.0: Vencimentos no painel e iPhone
 - Nova tela **Vencimentos** (menu Operação e barra de baixo no celular): a mesma lista da extensão, separada por
   motorista (do que tem mais vencimentos para o que tem menos), com a mesma mensagem, botão **Copiar** e botão
