@@ -1,3 +1,7 @@
+## 1.34.1: banco novo (provisório)
+- O painel passa a usar o banco novo (Supabase "Banco 2 Cordeiro"); o antigo foi bloqueado pelo limite do plano
+  grátis. Cada pessoa entra de novo com o login criado no banco novo. Resto igual à 1.34.0.
+
 ## 1.34.0: Atualizar agora em cada módulo, câmera no Backlog, data na linha do tempo e menos tráfego (rode o `34-economia-e-leituras-remotas.sql`)
 - **Linha do tempo do pacote** (gaveta): cada movimentação mostra dia e hora (`DD/MM/AAAA HH:mm`), em ordem.
   Registro sem data válida aparece como "Data indisponível" sem quebrar a lista.
