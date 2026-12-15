@@ -1,3 +1,9 @@
+## 1.34.2: fim do falso "computador offline" no Atualizar agora
+- O painel dizia "Computador offline" aos 25 s, mesmo com o pedido andando. Agora mostra **"Aguardando o
+  computador…"** e só avisa que ninguém respondeu depois de cerca de 2 min.
+- O botão fica travado enquanto espera: não precisa pedir de novo.
+- Feito para a extensão **3.46.2**. Não precisa de script novo no banco.
+
 ## 1.34.1: banco novo (provisório)
 - O painel passa a usar o banco novo (Supabase "Banco 2 Cordeiro"); o antigo foi bloqueado pelo limite do plano
   grátis. Cada pessoa entra de novo com o login criado no banco novo. Resto igual à 1.34.0.

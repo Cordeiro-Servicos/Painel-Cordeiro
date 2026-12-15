@@ -875,7 +875,7 @@ main .tiles.vc-tiles{grid-template-columns:repeat(3,minmax(0,1fr)) !important;ga
     <div class="nav-empty" id="navVazio" hidden>Nenhuma seção encontrada.</div>
     <div class="lateral-pe">
       <div class="eu"><span class="av" id="euAv"></span><div><b id="euNome"></b><span id="quemSou"></span></div></div>
-      <div class="sub" style="color:var(--lateral-tinta);font-size:11px;text-align:center" id="versaoPainel">Painel 1.34.1</div>
+      <div class="sub" style="color:var(--lateral-tinta);font-size:11px;text-align:center" id="versaoPainel">Painel 1.34.2</div>
       <div class="pe-botoes"><button id="btnTema" class="btn-lat" type="button">Tema auto</button><button id="btnSair" class="btn-lat" type="button">Sair</button></div>
       <button id="btnRecolher" class="btn-lat recolher" type="button" aria-controls="menuLateral" aria-expanded="true" title="Recolher o menu (Ctrl+B)"><span aria-hidden="true">«</span> <span class="rotulo">Recolher menu</span></button>
     </div>
@@ -896,7 +896,7 @@ main .tiles.vc-tiles{grid-template-columns:repeat(3,minmax(0,1fr)) !important;ga
 /* ===================== 1.34.0: ATUALIZAR AGORA, LEITURA PELO COMPUTADOR, PAUSA DA NUVEM E LEITOR DE ETIQUETA =====================
    - Trava por módulo: o relógio automático e o clique nunca leem ao mesmo tempo (a trava sai sempre no finally).
    - "Atualizar agora": pede ao computador com a extensão para ler o iMile (fila pedidos_coleta, script 34).
-     Em até 25 s a tela diz se algum computador ACEITOU o pedido; depois acompanha até a leitura terminar
+     Em até 2 min a tela diz se algum computador ACEITOU o pedido; depois acompanha até a leitura terminar
      e recarrega o módulo sozinha.
    - Ponte: o painel aberto num computador com a extensão acorda a extensão na hora quando chega um pedido.
    - Nuvem em pausa (HTTP 402, limite do plano grátis do Supabase): faixa de aviso no topo.
@@ -935,7 +935,9 @@ const LR_INFO = {
   vencimentos: { mod: 'vencimentos', rotulo: 'Vencimentos', dur: '1 a 2 min', recarregar: () => carregarVC(false) },
   sla: { mod: 'sla', rotulo: 'SLA', dur: 'cerca de 1 min', recarregar: () => uxCarregarSlaPainel() },
 };
-const LR_ACEITE_MS = 25000, LR_ESPERA_TARDE_MS = 90000, LR_LEITURA_MS = 11 * 60000;
+// 1.34.2: a extensão confere a fila de minuto em minuto, e um computador sem o iMile pronto espera 65 s antes de
+// responder o motivo (extensão 3.46.2). Só depois de 130 s sem aceite dá para dizer que ninguém atendeu.
+const LR_ACEITE_MS = 130000, LR_DEMORA_MS = 25000, LR_LEITURA_MS = 11 * 60000;
 const LR = {}; // tipo -> { id, fase: pedindo|aceito|ok|falhou|offline, inicio, aceitoEm, tarde, por, texto, fimEm, fim }
 let lrRelogio = null;
 function extensaoAqui() { return document.documentElement.getAttribute('data-cordeiro-ext') || ''; }
@@ -947,12 +949,13 @@ function lrConteudo(tipo) {
   const x = LR[tipo], info = LR_INFO[tipo]; if (!x || !info) return '';
   const quem = x.por ? esc(nomeCurto(nomeOperador(x.por)) || 'computador da coleta') : 'computador da coleta';
   const seg = Math.max(0, Math.round((Date.now() - x.inicio) / 1000));
-  if (x.fase === 'pedindo' && Date.now() - x.inicio < LR_ACEITE_MS) {
+  if (x.fase === 'pedindo') {
+    const demora = Date.now() - x.inicio >= LR_DEMORA_MS;
     const pc = Math.min(100, Math.round((Date.now() - x.inicio) / LR_ACEITE_MS * 100));
-    return `<div class="aviso lr esp"><b>Pedindo ao computador… ${seg} s</b>O computador com a extensão vai ler o iMile e a tela atualiza sozinha.${extensaoAqui() ? ' Este computador tem a extensão: a leitura começa agora.' : ''}<div class="lr-barra"><i style="width:${pc}%"></i></div></div>`;
+    return `<div class="aviso lr esp"><b>${demora ? 'Aguardando o computador' : 'Pedindo ao computador'}… ${seg} s</b>${demora ? 'O pedido está na fila. O computador confere de minuto em minuto; pode levar até 2 min. Não precisa pedir de novo.' : 'O computador com a extensão vai ler o iMile e a tela atualiza sozinha.' + (extensaoAqui() ? ' Este computador tem a extensão: a leitura começa agora.' : '')}<div class="lr-barra"><i style="width:${pc}%"></i></div></div>`;
   }
-  if (x.fase === 'pedindo' || x.fase === 'offline') {
-    return `<div class="aviso lr lr-erro"><b>Computador offline ou extensão inativa no momento</b>Nenhum computador aceitou o pedido em 25 s. Confira se o computador da coleta está ligado, com o Chrome, o iMile e a extensão abertos (e logada na Nuvem).${x.fase === 'pedindo' ? ' Ainda espero mais um pouco: se ele aceitar, aparece aqui.' : ''}</div>`;
+  if (x.fase === 'offline') {
+    return `<div class="aviso lr lr-erro"><b>Nenhum computador respondeu</b>Ninguém aceitou o pedido em 2 min. Confira se o computador da coleta está ligado, com o Chrome, o iMile e a extensão abertos (e logada na Nuvem).</div>`;
   }
   if (x.fase === 'aceito') {
     return `<div class="aviso lr esp"><b>✓ O computador aceitou${x.tarde ? ' (com atraso)' : ''} e está lendo o iMile</b>Aceito por ${quem} às ${FMT.hm.format(new Date(x.aceitoEm))}. ${esc(info.rotulo)} leva ${esc(info.dur)}; pode sair desta tela.</div>`;
@@ -963,9 +966,8 @@ function lrConteudo(tipo) {
 }
 function lrPintarBotoes(tipo) {
   const x = LR[tipo], info = LR_INFO[tipo]; if (!info) return;
-  // Depois dos 25 s sem aceite, dá para pedir de novo (o banco junta no mesmo pedido).
-  const semAceite = !!x && x.fase === 'pedindo' && Date.now() - x.inicio >= LR_ACEITE_MS;
-  const ocupado = (lrAtivo(x) && !semAceite) || modEstado(info.mod).carregando;
+  const semAceite = !!x && x.fase === 'offline'; // ninguém aceitou: dá para pedir de novo
+  const ocupado = lrAtivo(x) || modEstado(info.mod).carregando;
   document.querySelectorAll(`[data-lr="${tipo}"]`).forEach((b) => {
     if (!b.dataset.rotulo) b.dataset.rotulo = b.textContent;
     b.disabled = ocupado; b.setAttribute('aria-busy', String(ocupado));
@@ -981,7 +983,7 @@ function lrPintar(tipo) {
 }
 async function lrPedir(tipo) {
   const info = LR_INFO[tipo], a = LR[tipo];
-  if (!info || (lrAtivo(a) && !(a.fase === 'pedindo' && Date.now() - a.inicio >= LR_ACEITE_MS))) return;
+  if (!info || lrAtivo(a)) return;
   LR[tipo] = { fase: 'pedindo', inicio: Date.now(), texto: '' }; lrPintar(tipo);
   let r;
   try { r = await api('POST', '/rest/v1/rpc/pedir_coleta', { p_tipo: tipo }); }
@@ -1002,7 +1004,7 @@ async function lrAcompanhar(tipo, id) {
   const ini = Date.now();
   for (;;) {
     const x = LR[tipo]; if (!x || x.id !== id || x.fim) return;
-    if (x.fase === 'pedindo' && Date.now() - ini > LR_ESPERA_TARDE_MS) { x.fase = 'offline'; x.fim = true; x.fimEm = Date.now(); lrPintar(tipo); return; }
+    if (x.fase === 'pedindo' && Date.now() - x.inicio > LR_ACEITE_MS) { x.fase = 'offline'; x.fim = true; x.fimEm = Date.now(); lrPintar(tipo); return; }
     if (x.fase === 'aceito' && Date.now() - ini > LR_LEITURA_MS) { x.fase = 'falhou'; x.fim = true; x.fimEm = Date.now(); x.texto = 'O computador aceitou, mas não terminou a leitura a tempo.'; lrPintar(tipo); return; }
     await new Promise((ok) => setTimeout(ok, x.fase === 'pedindo' ? 3000 : 5000));
     const y = LR[tipo]; if (!y || y.id !== id || y.fim) return;
@@ -1015,7 +1017,7 @@ async function lrAcompanhar(tipo, id) {
 function lrAplicar(tipo, p) {
   const x = LR[tipo]; if (!x || x.fim || !p) return;
   if (p.status === 'atendendo') {
-    if (x.fase !== 'aceito') { x.fase = 'aceito'; x.aceitoEm = Date.now(); x.tarde = Date.now() - x.inicio > LR_ACEITE_MS; }
+    if (x.fase !== 'aceito') { x.fase = 'aceito'; x.aceitoEm = Date.now(); x.tarde = Date.now() - x.inicio > 60000; }
     if (p.atendido_por) x.por = p.atendido_por;
     lrPintar(tipo); return;
   }
@@ -1982,7 +1984,7 @@ function slaMargemHtml(c) {
     <div class="pd-mn" aria-hidden="true"><b>${fmtInt(podem)}</b><span>PODEM FICAR<br>SEM BAIXA</span></div></div>`;
 }
 let slaPedido = null; // { id, desde, status, texto }
-// 1.34.0: "Atualizar SLA agora" usa o fluxo comum (aceite em 25 s, acompanhamento e trava).
+// 1.34.0: "Atualizar SLA agora" usa o fluxo comum (aceite em até 2 min, acompanhamento e trava).
 function slaBotaoHtml() { return `<div class="pd-atu">${lrBotao('sla', '↻ Atualizar SLA agora')}</div>${lrCaixa('sla')}`; }
 function pedirAtualizacaoSla() { return lrPedir('sla'); }
 // 1.27.2: SLA "velho" = última coleta há mais de 45 min dentro do horário de coleta da extensão (05:00–23:55, Brasília).
@@ -3125,7 +3127,7 @@ function desenharVC() {
   }));
 }
 function semAcentoVC(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
-// 1.34.0: o pedido de leitura dos vencimentos usa o fluxo comum (aceite em 25 s, acompanhamento e trava).
+// 1.34.0: o pedido de leitura dos vencimentos usa o fluxo comum (aceite em até 2 min, acompanhamento e trava).
 function vcMostrarPedido() { lrPintar('vencimentos'); }
 async function vcPedirLeitura() { return lrPedir('vencimentos'); }
 
