@@ -875,7 +875,7 @@ main .tiles.vc-tiles{grid-template-columns:repeat(3,minmax(0,1fr)) !important;ga
     <div class="nav-empty" id="navVazio" hidden>Nenhuma seção encontrada.</div>
     <div class="lateral-pe">
       <div class="eu"><span class="av" id="euAv"></span><div><b id="euNome"></b><span id="quemSou"></span></div></div>
-      <div class="sub" style="color:var(--lateral-tinta);font-size:11px;text-align:center" id="versaoPainel">Painel 1.34.2</div>
+      <div class="sub" style="color:var(--lateral-tinta);font-size:11px;text-align:center" id="versaoPainel">Painel 1.34.3</div>
       <div class="pe-botoes"><button id="btnTema" class="btn-lat" type="button">Tema auto</button><button id="btnSair" class="btn-lat" type="button">Sair</button></div>
       <button id="btnRecolher" class="btn-lat recolher" type="button" aria-controls="menuLateral" aria-expanded="true" title="Recolher o menu (Ctrl+B)"><span aria-hidden="true">«</span> <span class="rotulo">Recolher menu</span></button>
     </div>
@@ -1764,7 +1764,7 @@ async function iniciarApp() {
   irPara(window.ABAS_OK.includes(E.aba) || SUBTELAS[E.aba] ? E.aba : lista[0].id);
   iniciarTempoReal();
   verificarExtravios(false); clearInterval(window.timerExtravioGlobal); window.timerExtravioGlobal = setInterval(() => { if (!document.hidden && E.sessao && E.aba !== 'extravio') verificarExtravios(false); }, 600000); // 1.32.0: era 3 min (a tela Extravio tem o seu)
-  verificarAlertasSaca(); clearInterval(window.timerAlertaSaca); window.timerAlertaSaca = setInterval(() => { if (!document.hidden && E.sessao) verificarAlertasSaca(); }, 180000); // 1.32.0: era 1 min
+  alertaSacaFila.ultimo = 0; clearTimeout(alertaSacaFila.t); alertaSacaFila.t = 0; pedirAlertaSaca(0); clearInterval(window.timerAlertaSaca); window.timerAlertaSaca = setInterval(() => { if (!document.hidden && E.sessao) pedirAlertaSaca(0); }, 180000); // 1.32.0: era 1 min
 }
 function irPara(id, arg) {
   if (uxTemEdicao() && !confirm('Há alterações ainda não salvas nesta tela. Sair sem salvar?')) return;
@@ -2493,7 +2493,7 @@ function receberTR(m) {
     if (d.table === 'enderecos_correcoes') { if (E.aba === 'locais') { clearTimeout(TR.corr); TR.corr = setTimeout(carregarCorrecoesPainel, 1500); } return; }
     if (d.table === 'nr_achados' && d.type === 'INSERT' && d.record && E.aba === 'naorecebidos') aviso('Pacote encontrado: ' + d.record.chave + ' · ' + nomeOperador(d.record.achado_por));
     if (d.table === 'locais_rota' && d.record && E.sessao && d.record.atualizado_por !== E.sessao.id) aviso('Local ' + (d.record.removido ? 'removido' : 'atualizado') + ' por ' + (d.record.por_nome || 'alguém') + ': ' + d.record.termo + ' → ' + d.record.rota);
-    if (d.table === 'sacas' || d.table === 'eventos') juntar('alerta', verificarAlertasSaca, 2500, 10000);
+    if (d.table === 'sacas' || d.table === 'eventos') pedirAlertaSaca(2500);
     // junta rajadas (vários bipes seguidos) numa atualização só
     const nr = d.table === 'nr_achados' || d.table === 'nr_listas';
     juntar('dep', () => {
@@ -2679,6 +2679,7 @@ async function resolverDuplicadoPainel(id, resolucao, botao) {
 // 1.29.1: voltou para a aba do navegador: completa o que passou enquanto estava escondida.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !E.sessao) return;
+  if (alertaSacaFila.pendente) pedirAlertaSaca(0);
   if (E.aba === 'aovivo' && $('avCorpo')) carregarAoVivo(true);
   else if (E.aba === 'mapa' && $('mpCorpo')) carregarMapa(true);
 });
@@ -4065,16 +4066,31 @@ async function concluirAuditoriaExt() {
 const CIDADES_SEM_ALERTA_SACA = ['sem cidade'];
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 const alertaSacaVisto = new Set(), alertaSacaDispensado = new Map();
+// 1.34.3: a conferência é pesada no banco. No máximo uma por minuto, uma de cada vez e só com a aba visível.
+const ALERTA_SACA_MS = 60000;
+const alertaSacaFila = { t: 0, ultimo: 0, rodando: false, pendente: false };
+function pedirAlertaSaca(espera) {
+  const f = alertaSacaFila; f.pendente = true;
+  if (f.rodando || f.t || document.hidden || !E.sessao) return;
+  f.t = setTimeout(async () => {
+    f.t = 0;
+    if (document.hidden || !E.sessao) return; // continua pendente: roda quando a aba voltar
+    f.pendente = false; f.rodando = true; f.ultimo = Date.now();
+    try { await verificarAlertasSaca(); } finally { f.rodando = false; if (f.pendente) pedirAlertaSaca(0); }
+  }, Math.max(espera || 0, f.ultimo + ALERTA_SACA_MS - Date.now()));
+}
 async function verificarAlertasSaca() {
-  const caixa = $('alertaSacas'); if (!caixa || !E.perfil) return;
+  const caixa = $('alertaSacas'); if (!caixa || !E.perfil || !E.sessao) return;
+  const dono = E.sessao.id, limpar = () => { caixa.hidden = true; caixa.innerHTML = ''; };
   try {
     const d = hojeSP();
-    const [sc, cc, pf] = await Promise.all([
-      lerTudo('/rest/v1/sacas_resumo?select=id,motorista,cidade,status,fechada_em&dia=eq.' + d, 5),
-      lerTudo('/rest/v1/conciliacao_cidade?select=cidade,chegaram,atribuidos,faltam&dia=eq.' + d, 5),
-      lerTudo('/rest/v1/conciliacao_pacotes?select=awb,cidade,bairro&atribuido=eq.false&dia=eq.' + d + '&order=chegou_em.asc', 5).catch(() => ({ itens: [] })),
-    ]);
+    const sc = await lerTudo('/rest/v1/sacas_resumo?select=id,motorista,cidade,status,fechada_em&dia=eq.' + d, 5);
+    if (!E.sessao || E.sessao.id !== dono) return;
     const sacas = sc.itens.filter((x) => !ehSacaFantasma(x));
+    // Sem cidade com todas as sacas fechadas não existe alerta: nem pede a conciliação ao banco.
+    const comAberta = new Set(sacas.filter((x) => x.status !== 'fechada').map((x) => semAcento(x.cidade)));
+    if (!sacas.some((x) => x.status === 'fechada' && !comAberta.has(semAcento(x.cidade)))) return limpar();
+    const cc = await lerTudo('/rest/v1/conciliacao_cidade?select=cidade,chegaram,atribuidos,faltam&dia=eq.' + d, 5);
     const alertas = [];
     for (const c of cc.itens) {
       const faltam = Number(c.faltam), k = semAcento(c.cidade);
@@ -4083,11 +4099,17 @@ async function verificarAlertasSaca() {
       const fechadas = dela.filter((x) => x.status === 'fechada'), abertas = dela.filter((x) => x.status !== 'fechada');
       if (!fechadas.length || abertas.length) continue; // só quando a(s) saca(s) da cidade já fecharam
       const ult = fechadas.map((x) => x.fechada_em).filter(Boolean).sort().pop();
-      alertas.push({ cidade: c.cidade, faltam, chegaram: Number(c.chegaram), fechada: ult, chave: k + '|' + faltam, pacotes: pf.itens.filter((x) => semAcento(x.cidade) === k) });
+      alertas.push({ cidade: c.cidade, faltam, chegaram: Number(c.chegaram), fechada: ult, chave: k + '|' + faltam, pacotes: [] });
     }
+    // A lista de pacotes só é lida quando há alerta para mostrar.
+    if (alertas.some((a) => alertaSacaDispensado.get(semAcento(a.cidade)) !== a.chave)) {
+      const pf = await lerTudo('/rest/v1/conciliacao_pacotes?select=awb,cidade,bairro&atribuido=eq.false&dia=eq.' + d + '&order=chegou_em.asc', 5).catch(() => ({ itens: [] }));
+      for (const a of alertas) a.pacotes = pf.itens.filter((x) => semAcento(x.cidade) === semAcento(a.cidade));
+    }
+    if (!E.sessao || E.sessao.id !== dono) return;
     const vis = alertas.filter((a) => alertaSacaDispensado.get(semAcento(a.cidade)) !== a.chave);
     for (const a of vis) if (!alertaSacaVisto.has(a.chave)) { alertaSacaVisto.add(a.chave); aviso('Saca de ' + a.cidade + ' fechada, mas faltam ' + a.faltam + ' pacote(s).', true); }
-    if (!vis.length) { caixa.hidden = true; caixa.innerHTML = ''; return; }
+    if (!vis.length) return limpar();
     caixa.innerHTML = `<b>Saca fechada com pacote faltando</b><ul>${vis.map((a) => `<li><b>${esc(a.cidade)}</b>: faltam <b>${a.faltam}</b> de ${a.chegaram} que chegaram${a.fechada ? ' · saca fechada às ' + esc(horaCurta(a.fechada)) : ''}${a.pacotes.length ? `<br><span class="sub">${a.pacotes.slice(0, 5).map((x) => `<a class="awb" data-awb="${esc(x.awb)}" tabindex="0" role="link">${esc(x.awb)}</a>${x.bairro ? ' (' + esc(x.bairro) + ')' : ''}`).join(' · ')}${a.pacotes.length > 5 ? ' · +' + (a.pacotes.length - 5) + ' (veja todos)' : ''}</span>` : ''}</li>`).join('')}</ul><div class="acoes"><button class="btn mini ambar" type="button" id="alSacaVer">Ver pacotes que faltam</button><button class="btn mini" type="button" id="alSacaOk">Dispensar</button></div>`;
     caixa.hidden = false;
     $('alSacaVer').addEventListener('click', () => irPara('chegada'));

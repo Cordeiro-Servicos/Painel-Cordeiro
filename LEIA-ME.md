@@ -1,3 +1,9 @@
+## 1.34.3: menos peso no banco durante a bipagem
+- O alerta "Saca fechada com pacote faltando" confere no máximo 1 vez por minuto, só com a aba visível e uma
+  conferência de cada vez. Antes podia repetir a cada 10 s enquanto a equipe bipava.
+- A conciliação só é lida quando alguma cidade já tem todas as sacas fechadas. O visual não muda; o alerta pode
+  levar cerca de 1 minuto para aparecer. Não precisa de script novo no banco.
+
 ## 1.34.2: fim do falso "computador offline" no Atualizar agora
 - O painel dizia "Computador offline" aos 25 s, mesmo com o pedido andando. Agora mostra **"Aguardando o
   computador…"** e só avisa que ninguém respondeu depois de cerca de 2 min.
