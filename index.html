@@ -875,7 +875,7 @@ main .tiles.vc-tiles{grid-template-columns:repeat(3,minmax(0,1fr)) !important;ga
     <div class="nav-empty" id="navVazio" hidden>Nenhuma seção encontrada.</div>
     <div class="lateral-pe">
       <div class="eu"><span class="av" id="euAv"></span><div><b id="euNome"></b><span id="quemSou"></span></div></div>
-      <div class="sub" style="color:var(--lateral-tinta);font-size:11px;text-align:center" id="versaoPainel">Painel 1.34.3</div>
+      <div class="sub" style="color:var(--lateral-tinta);font-size:11px;text-align:center" id="versaoPainel">Painel 1.35.0</div>
       <div class="pe-botoes"><button id="btnTema" class="btn-lat" type="button">Tema auto</button><button id="btnSair" class="btn-lat" type="button">Sair</button></div>
       <button id="btnRecolher" class="btn-lat recolher" type="button" aria-controls="menuLateral" aria-expanded="true" title="Recolher o menu (Ctrl+B)"><span aria-hidden="true">«</span> <span class="rotulo">Recolher menu</span></button>
     </div>
@@ -928,21 +928,23 @@ function modPintar(nome) {
 const modSinc = (nome) => `<span id="modOk-${nome}" class="mod-ok"></span>`;
 
 // ---------- Leitura pelo computador da extensão ----------
+// carimbo: hora da lista que está na tela; serve para saber se a lista nova chegou mesmo (1.35.0).
 const LR_INFO = {
-  backlog: { mod: 'backlog', rotulo: 'Backlog', dur: '1 a 3 min', recarregar: () => carregarBL(false) },
-  nr: { mod: 'naorecebidos', rotulo: 'Não recebidos', dur: '1 a 2 min', recarregar: () => carregarNR(false) },
+  backlog: { mod: 'backlog', rotulo: 'Backlog', dur: '1 a 3 min', recarregar: () => carregarBL(false), carimbo: () => (dadosBL ? dadosBL.foto.gerado_em : '') },
+  nr: { mod: 'naorecebidos', rotulo: 'Não recebidos', dur: '1 a 2 min', recarregar: () => carregarNR(false), carimbo: () => (dadosNR ? dadosNR.lista.gerada_em : '') },
   acareacoes: { mod: 'acareacoes', rotulo: 'Acareações', dur: '1 a 3 min', recarregar: () => carregarAC(false) },
-  vencimentos: { mod: 'vencimentos', rotulo: 'Vencimentos', dur: '1 a 2 min', recarregar: () => carregarVC(false) },
-  sla: { mod: 'sla', rotulo: 'SLA', dur: 'cerca de 1 min', recarregar: () => uxCarregarSlaPainel() },
+  vencimentos: { mod: 'vencimentos', rotulo: 'Vencimentos', dur: 'de 2 a 7 min', recarregar: () => carregarVC(false), carimbo: () => (dadosVC ? dadosVC.foto.gerada_em : '') },
+  sla: { mod: 'sla', tela: 'painel', rotulo: 'SLA', dur: 'cerca de 1 min', recarregar: () => uxCarregarSlaPainel(), carimbo: () => uxSlaEm },
 };
 // 1.34.2: a extensão confere a fila de minuto em minuto, e um computador sem o iMile pronto espera 65 s antes de
-// responder o motivo (extensão 3.46.2). Só depois de 130 s sem aceite dá para dizer que ninguém atendeu.
-const LR_ACEITE_MS = 130000, LR_DEMORA_MS = 25000, LR_LEITURA_MS = 11 * 60000;
-const LR = {}; // tipo -> { id, fase: pedindo|aceito|ok|falhou|offline, inicio, aceitoEm, tarde, por, texto, fimEm, fim }
+// responder o motivo. Só depois de 130 s sem aceite dá para dizer que ninguém atendeu.
+const LR_ACEITE_MS = 130000, LR_DEMORA_MS = 25000, LR_LEITURA_MS = 12 * 60000, LR_DESISTE_MS = 30 * 60000, K_LR = 'painelLeituras';
+// tipo -> { id, fase: pedindo|aceito|baixando|ok|mesma|falhou|offline, inicio, espera, aceitoEm, antes, versao, por, texto, fimEm, fim }
+const LR = {};
 let lrRelogio = null;
 function extensaoAqui() { return document.documentElement.getAttribute('data-cordeiro-ext') || ''; }
 function lrAcordarExtensao() { if (extensaoAqui()) { try { window.postMessage({ fonte: 'cordeiro-painel', acao: 'atender-pedidos' }, location.origin); } catch (_) {} } }
-const lrAtivo = (x) => !!x && (x.fase === 'pedindo' || x.fase === 'aceito');
+const lrAtivo = (x) => !!x && (x.fase === 'pedindo' || x.fase === 'aceito' || x.fase === 'baixando');
 function lrBotao(tipo, rotulo) { return `<button class="btn main" type="button" data-lr="${tipo}">${esc(rotulo || '↻ Atualizar agora')}</button>`; }
 function lrCaixa(tipo) { return `<div id="lr-${tipo}" class="lr-caixa" aria-live="polite">${lrConteudo(tipo)}</div>`; }
 function lrConteudo(tipo) {
@@ -950,16 +952,18 @@ function lrConteudo(tipo) {
   const quem = x.por ? esc(nomeCurto(nomeOperador(x.por)) || 'computador da coleta') : 'computador da coleta';
   const seg = Math.max(0, Math.round((Date.now() - x.inicio) / 1000));
   if (x.fase === 'pedindo') {
-    const demora = Date.now() - x.inicio >= LR_DEMORA_MS;
-    const pc = Math.min(100, Math.round((Date.now() - x.inicio) / LR_ACEITE_MS * 100));
-    return `<div class="aviso lr esp"><b>${demora ? 'Aguardando o computador' : 'Pedindo ao computador'}… ${seg} s</b>${demora ? 'O pedido está na fila. O computador confere de minuto em minuto; pode levar até 2 min. Não precisa pedir de novo.' : 'O computador com a extensão vai ler o iMile e a tela atualiza sozinha.' + (extensaoAqui() ? ' Este computador tem a extensão: a leitura começa agora.' : '')}<div class="lr-barra"><i style="width:${pc}%"></i></div></div>`;
+    const demora = Date.now() - x.espera >= LR_DEMORA_MS;
+    const pc = Math.min(100, Math.round((Date.now() - x.espera) / LR_ACEITE_MS * 100));
+    return `<div class="aviso lr esp"><b>${x.outro ? 'Passando para outro computador' : demora ? 'Aguardando o computador' : 'Pedindo ao computador'}… ${seg} s</b>${x.outro ? 'O primeiro não conseguiu ler o iMile. Não precisa pedir de novo.' : demora ? 'O pedido está na fila. O computador confere de minuto em minuto; pode levar até 2 min. Não precisa pedir de novo.' : 'O computador com a extensão vai ler o iMile e a tela atualiza sozinha.' + (extensaoAqui() ? ' Este computador tem a extensão: a leitura começa agora.' : '')}<div class="lr-barra"><i style="width:${pc}%"></i></div></div>`;
   }
   if (x.fase === 'offline') {
-    return `<div class="aviso lr lr-erro"><b>Nenhum computador respondeu</b>Ninguém aceitou o pedido em 2 min. Confira se o computador da coleta está ligado, com o Chrome, o iMile e a extensão abertos (e logada na Nuvem).</div>`;
+    return `<div class="aviso lr lr-erro"><b>Nenhum computador respondeu</b>Ninguém aceitou o pedido em 2 min. Basta um computador ligado, com o Chrome aberto, a extensão na Nuvem e o iMile logado. Se algum aceitar depois, a tela atualiza sozinha.</div>`;
   }
   if (x.fase === 'aceito') {
     return `<div class="aviso lr esp"><b>✓ O computador aceitou${x.tarde ? ' (com atraso)' : ''} e está lendo o iMile</b>Aceito por ${quem} às ${FMT.hm.format(new Date(x.aceitoEm))}. ${esc(info.rotulo)} leva ${esc(info.dur)}; pode sair desta tela.</div>`;
   }
+  if (x.fase === 'baixando') return `<div class="aviso lr esp"><b>O iMile foi lido. Baixando a lista nova…</b></div>`;
+  if (x.fase === 'mesma') return `<div class="aviso lr esp"><b>Leitura terminada, mas a lista não mudou</b>${x.texto ? esc(x.texto) + ' ' : ''}Na tela está a de ${esc(dataBR(x.carimbo))} às ${esc(horaCurta(x.carimbo))}.</div>`;
   if (x.fase === 'ok') return `<div class="aviso lr ok"><b>Atualizado às ${FMT.hm.format(new Date(x.fimEm))}</b>${x.texto ? esc(x.texto) : esc(info.rotulo) + ' lido do iMile.'}${x.por ? ' · ' + quem : ''}</div>`;
   if (x.fase === 'falhou') return `<div class="aviso lr lr-erro"><b>Não atualizou</b>${esc(x.texto || 'O computador não conseguiu ler o iMile.')}</div>`;
   return '';
@@ -981,53 +985,114 @@ function lrPintar(tipo) {
   if (algum && !lrRelogio) lrRelogio = setInterval(() => { for (const t of Object.keys(LR)) if (LR[t] && LR[t].fase === 'pedindo') lrPintar(t); }, 1000);
   if (!algum && lrRelogio) { clearInterval(lrRelogio); lrRelogio = null; }
 }
+// O pedido fica anotado neste aparelho: fechou o site ou a tela apagou, ao voltar ele continua de onde parou.
+function lrGuardar() {
+  try {
+    const it = {}; for (const [t, x] of Object.entries(LR)) if (x && x.id && !x.fim) it[t] = { id: x.id, inicio: x.inicio, antes: x.antes };
+    if (E.sessao && Object.keys(it).length) localStorage.setItem(K_LR, JSON.stringify({ quem: E.sessao.id, itens: it })); else localStorage.removeItem(K_LR);
+  } catch (_) {}
+}
+function lrRetomar() {
+  for (const t of Object.keys(LR)) { if (LR[t]) LR[t].fim = true; delete LR[t]; } // nada da conta anterior
+  let g = null; try { g = JSON.parse(localStorage.getItem(K_LR) || 'null'); } catch (_) {}
+  if (!g || !E.sessao || g.quem !== E.sessao.id || !g.itens) return;
+  for (const [t, v] of Object.entries(g.itens)) {
+    if (!LR_INFO[t] || !v || !v.id || !(Date.now() - v.inicio < LR_DESISTE_MS)) continue;
+    const x = LR[t] = { id: v.id, fase: 'pedindo', inicio: v.inicio, espera: v.inicio, antes: v.antes || '', texto: '' };
+    lrPintar(t); lrAcompanhar(t, x);
+  }
+}
 async function lrPedir(tipo) {
-  const info = LR_INFO[tipo], a = LR[tipo];
-  if (!info || lrAtivo(a)) return;
-  LR[tipo] = { fase: 'pedindo', inicio: Date.now(), texto: '' }; lrPintar(tipo);
+  const info = LR_INFO[tipo];
+  if (!info || lrAtivo(LR[tipo])) return;
+  const ag = Date.now(), x = LR[tipo] = { fase: 'pedindo', inicio: ag, espera: ag, antes: info.carimbo ? info.carimbo() : '', texto: '' }; lrPintar(tipo);
   let r;
   try { r = await api('POST', '/rest/v1/rpc/pedir_coleta', { p_tipo: tipo }); }
   catch (e) {
+    if (LR[tipo] !== x) return;
     const semSql = e.status === 404 || e.codigo === 'PGRST202' || /inválido|22023|23514/.test(String(e.message) + (e.codigo || ''));
-    LR[tipo] = { fase: 'falhou', inicio: Date.now(), fimEm: Date.now(), fim: true, texto: e.status === 402 ? 'A Nuvem está em pausa (limite do plano grátis): não dá para pedir agora.' : semSql ? 'Falta rodar o script 34-economia-e-leituras-remotas.sql no Supabase.' : 'Não deu para pedir agora: ' + e.message };
+    Object.assign(x, { fase: 'falhou', fimEm: Date.now(), fim: true, texto: e.status === 402 ? 'A Nuvem está em pausa (limite do plano grátis): não dá para pedir agora.' : semSql ? 'Falta rodar o script 34-economia-e-leituras-remotas.sql no Supabase.' : 'Não deu para pedir agora: ' + e.message });
     lrPintar(tipo); return;
   }
-  const x = LR[tipo]; if (!x) return;
-  x.id = r && r.id;
-  if (r && r.status === 'atendendo') { x.fase = 'aceito'; x.aceitoEm = Date.now(); }
-  lrPintar(tipo);
+  if (LR[tipo] !== x) return; // resposta atrasada de um pedido que não vale mais
+  if (!r || !r.id) { Object.assign(x, { fase: 'falhou', fimEm: Date.now(), fim: true, texto: 'O banco não confirmou o pedido. Tente de novo.' }); lrPintar(tipo); return; }
+  x.id = r.id;
+  if (r.status === 'atendendo') { x.fase = 'aceito'; x.aceitoEm = Date.now(); }
+  lrGuardar(); lrPintar(tipo);
   lrAcordarExtensao();
   modCarregar(info.mod, info.recarregar, { garantir: true }); // enquanto isso, confere o que já está no banco
-  if (x.id) lrAcompanhar(tipo, x.id);
+  await lrDormir(x, 3000);
+  lrAcompanhar(tipo, x);
 }
-async function lrAcompanhar(tipo, id) {
-  const ini = Date.now();
-  for (;;) {
-    const x = LR[tipo]; if (!x || x.id !== id || x.fim) return;
-    if (x.fase === 'pedindo' && Date.now() - x.inicio > LR_ACEITE_MS) { x.fase = 'offline'; x.fim = true; x.fimEm = Date.now(); lrPintar(tipo); return; }
-    if (x.fase === 'aceito' && Date.now() - ini > LR_LEITURA_MS) { x.fase = 'falhou'; x.fim = true; x.fimEm = Date.now(); x.texto = 'O computador aceitou, mas não terminou a leitura a tempo.'; lrPintar(tipo); return; }
-    await new Promise((ok) => setTimeout(ok, x.fase === 'pedindo' ? 3000 : 5000));
-    const y = LR[tipo]; if (!y || y.id !== id || y.fim) return;
-    let p = null;
-    try { const rr = await api('GET', '/rest/v1/pedidos_coleta?select=id,status,resposta,atendido_por,pego_em,atendido_em&id=eq.' + eFiltroSeguro(id)); p = rr && rr[0]; } catch (_) { continue; }
+// Espera que pode ser interrompida (ao voltar para a aba, confere na hora).
+function lrDormir(x, ms) { return new Promise((ok) => { const t = setTimeout(ok, ms); x.acordar = () => { clearTimeout(t); ok(); }; }); }
+async function lrAcompanhar(tipo, x) {
+  const vale = () => LR[tipo] === x && !x.fim && !!E.sessao;
+  while (vale()) {
+    // Primeiro pergunta ao banco; só depois olha o relógio (a aba pode ter ficado parada com a leitura já pronta).
+    let p = null, leu = false;
+    try { const rr = await api('GET', '/rest/v1/pedidos_coleta?select=*&id=eq.' + eFiltroSeguro(x.id)); p = rr && rr[0]; leu = Array.isArray(rr); } catch (_) {}
+    if (!vale()) return;
     if (p) lrAplicar(tipo, p);
+    if (!vale()) return;
+    const ag = Date.now(); let fim = '';
+    if (leu && !p) fim = 'O pedido não está mais na fila. Peça de novo.';
+    else if (x.fase === 'aceito' && ag - x.aceitoEm > LR_LEITURA_MS) fim = 'O computador aceitou, mas não terminou a leitura a tempo.';
+    else if (ag - x.inicio > LR_DESISTE_MS) { if (x.fase === 'offline') { x.fim = true; lrGuardar(); return; } fim = 'A leitura não terminou a tempo. Peça de novo.'; }
+    if (fim) { Object.assign(x, { fase: 'falhou', fim: true, fimEm: ag, texto: fim }); lrGuardar(); lrPintar(tipo); return; }
+    if (x.fase === 'pedindo' && ag - x.espera > LR_ACEITE_MS) { x.fase = 'offline'; lrPintar(tipo); } // continua de olho: alguém pode aceitar depois
+    await lrDormir(x, document.hidden ? 20000 : x.fase === 'pedindo' ? 3000 : x.fase === 'offline' ? 15000 : 5000);
   }
 }
 // Mudança do pedido (pela consulta ou pelo tempo real).
 function lrAplicar(tipo, p) {
-  const x = LR[tipo]; if (!x || x.fim || !p) return;
+  const x = LR[tipo]; if (!x || x.fim || !p || p.id !== x.id) return;
+  // Resposta mais velha do que a última que já valeu: ignora.
+  const v = Date.parse(p.etapa_em || p.atendido_em || p.pego_em || '') || 0;
+  if (v && x.versao && v < x.versao) return;
+  if (v) x.versao = v;
+  if (p.status === 'pendente') {
+    if (x.fase === 'aceito' && p.etapa === 'devolvido') { x.fase = 'pedindo'; x.outro = true; x.espera = Date.now(); x.por = null; lrPintar(tipo); } // script 37: vai para outro PC
+    return;
+  }
   if (p.status === 'atendendo') {
-    if (x.fase !== 'aceito') { x.fase = 'aceito'; x.aceitoEm = Date.now(); x.tarde = Date.now() - x.inicio > 60000; }
+    if (x.fase !== 'aceito') {
+      const c = LR_INFO[tipo].carimbo; if (c && c()) x.antes = c();
+      x.fase = 'aceito'; x.aceitoEm = Date.parse(p.pego_em || '') || Date.now(); if (x.aceitoEm > Date.now() || Date.now() - x.aceitoEm > LR_DESISTE_MS) x.aceitoEm = Date.now();
+      x.tarde = x.aceitoEm - x.inicio > 60000; lrGuardar();
+    }
     if (p.atendido_por) x.por = p.atendido_por;
     lrPintar(tipo); return;
   }
   if (p.status === 'atendido' || p.status === 'falhou') {
-    const motivo = p.resposta && (p.resposta.texto || p.resposta.erro) ? String(p.resposta.texto || p.resposta.erro) : '';
-    Object.assign(x, { fim: true, fimEm: Date.now(), fase: p.status === 'atendido' ? 'ok' : 'falhou', texto: motivo });
+    x.fim = true; x.fimEm = Date.parse(p.atendido_em || '') || Date.now();
+    x.texto = p.resposta && (p.resposta.texto || p.resposta.erro) ? String(p.resposta.texto || p.resposta.erro) : '';
     if (p.atendido_por) x.por = p.atendido_por;
-    lrPintar(tipo);
-    if (p.status === 'atendido') { const info = LR_INFO[tipo]; modCarregar(info.mod, info.recarregar, { garantir: true }); }
+    lrGuardar();
+    if (p.status === 'falhou') { x.fase = 'falhou'; lrPintar(tipo); return; }
+    x.fase = 'baixando'; lrPintar(tipo);
+    lrTerminar(tipo, x, Date.parse(p.pego_em || '') || 0);
   }
+}
+// 1.35.0: só diz "Atualizado" depois que a lista nova está na tela.
+async function lrTerminar(tipo, x, pegoEm) {
+  const info = LR_INFO[tipo], aberta = () => E.aba === (info.tela || info.mod), espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  let ok = true, nova = !info.carimbo;
+  const chegou = () => { const c = info.carimbo(); return !!c && (c !== x.antes || (!!pegoEm && Date.parse(c) >= pegoEm)); };
+  for (let i = 0; i < 4 && aberta(); i++) {
+    if (i) await espera(2000);
+    while (modEstado(info.mod).carregando && LR[tipo] === x) await espera(200);
+    if (LR[tipo] !== x || !aberta()) break;
+    ok = (await modCarregar(info.mod, info.recarregar, {})) === true;
+    if (info.carimbo) nova = chegou();
+    if (ok && nova) break;
+  }
+  if (LR[tipo] !== x) return;
+  if (!aberta()) x.fase = 'ok'; // a tela será lida do banco quando for aberta
+  else if (!ok) { x.fase = 'falhou'; x.texto = 'O iMile foi lido, mas a lista nova não baixou: ' + (modEstado(info.mod).erro || 'sem resposta') + '. Abra a tela de novo.'; }
+  else if (!nova) { x.carimbo = info.carimbo(); if (x.carimbo) x.fase = 'mesma'; else { x.fase = 'falhou'; x.texto = (x.texto ? x.texto + ' ' : '') + 'Nenhuma lista chegou ao painel.'; } }
+  else x.fase = 'ok';
+  lrPintar(tipo);
 }
 function lrDoTempoReal(d) {
   const rec = d && d.record; if (!rec) return;
@@ -1048,7 +1113,7 @@ function marcarNuvemPausada(sim) {
   let el = $('faixaPausa');
   if (sim && !el) {
     el = document.createElement('div'); el.id = 'faixaPausa'; el.className = 'faixa-pausa'; el.setAttribute('role', 'alert');
-    el.innerHTML = '<b>Nuvem em pausa</b> O Supabase pausou o banco porque o limite do plano grátis foi atingido. O painel volta sozinho quando o ciclo virar (16/12). Enquanto isso, o app e a extensão continuam bipando no iMile e guardam os bipes para enviar depois.';
+    el.innerHTML = '<b>Nuvem em pausa</b> O Supabase pausou o banco porque o limite do plano grátis foi atingido. O painel volta sozinho quando o ciclo do plano virar. Enquanto isso, o app e a extensão continuam bipando no iMile e guardam os bipes para enviar depois.';
     const alvo = document.querySelector('.workspace-bar'); if (alvo) alvo.after(el); else document.body.prepend(el);
   } else if (!sim && el) el.remove();
 }
@@ -1561,13 +1626,20 @@ function montarSessao(j) {
   const agora = Math.floor(Date.now() / 1000);
   return { access: j.access_token, refresh: j.refresh_token, exp: j.expires_at || agora + (j.expires_in || 3600), id: (j.user && j.user.id) || (E.sessao && E.sessao.id) || '', email: (j.user && j.user.email) || (E.sessao && E.sessao.email) || '' };
 }
+const PRAZO_LEITURA_MS = 30000;
 async function cru(metodo, caminho, corpo, token, extra) {
   const h = { apikey: CHAVE, 'Content-Type': 'application/json', ...(extra || {}) };
   if (token) h.Authorization = 'Bearer ' + token;
-  const res = await fetch(URL_BASE + caminho, { method: metodo, headers: h, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
-  let json = null;
-  try { const t = await res.text(); json = t ? JSON.parse(t) : null; } catch (_) {}
-  return { status: res.status, corpo: json, cab: res.headers };
+  // 1.35.0: nenhuma consulta espera para sempre (leituras 30 s; gravações e login 60 s).
+  const corta = new AbortController(), leitura = metodo === 'GET' || caminho.startsWith('/rest/v1/rpc/');
+  const limite = setTimeout(() => corta.abort(), leitura ? PRAZO_LEITURA_MS : 60000);
+  try {
+    const res = await fetch(URL_BASE + caminho, { method: metodo, headers: h, body: corpo === undefined ? undefined : JSON.stringify(corpo), signal: corta.signal });
+    const t = await res.text();
+    let json = null; try { json = t ? JSON.parse(t) : null; } catch (_) {}
+    return { status: res.status, corpo: json, cab: res.headers };
+  } catch (e) { if (corta.signal.aborted) { const er = new Error('O banco demorou demais para responder. Tente de novo.'); er.demorou = true; throw er; } throw e; }
+  finally { clearTimeout(limite); }
 }
 let promessaRenovar = null;
 async function renovar() {
@@ -1611,15 +1683,40 @@ async function api(metodo, caminho, corpo, extra) {
   if (!E.sessao) throw new Error('Sessão encerrada. Entre novamente.');
   if (E.sessao.exp - Math.floor(Date.now() / 1000) < 60) await renovar();
   if (!E.sessao) { mostrarLogin(); throw new Error('Sessão encerrada. Entre novamente.'); }
-  let r;
-  try { r = await cru(metodo, caminho, corpo, E.sessao.access, extra); }
-  catch (_) { uxFalhaRede = true; uxStatus(); throw new Error('Sem conexão com a internet.'); }
-  if (r.status === 401 && await renovar()) r = await cru(metodo, caminho, corpo, E.sessao.access, extra);
+  const pedir = async () => {
+    try { return await cru(metodo, caminho, corpo, E.sessao.access, extra); }
+    catch (e) { uxFalhaRede = true; uxStatus(); throw e.demorou ? e : new Error('Sem conexão com a internet.'); }
+  };
+  let r = await pedir();
+  if (r.status === 401 && await renovar()) r = await pedir();
   if (r.status === 401) { mostrarLogin(); throw new Error('Sessão encerrada. Entre novamente.'); }
   uxRegistrarResposta(r.status);
   if (r.status === 402) marcarNuvemPausada(true); else if (r.status < 400 && nuvemPausada) marcarNuvemPausada(false);
   if (r.status >= 400) { const er = new Error((r.corpo && (r.corpo.message || r.corpo.hint)) || 'Erro ' + r.status); er.status = r.status; er.codigo = r.corpo && r.corpo.code; throw er; }
   return r.corpo;
+}
+// 1.35.0 (script 36): conciliação do dia lida de uma vez só no banco. Sem o script, usa as consultas antigas.
+const cheLeve = { resumo: true, pacotes: true, pedindo: new Map() };
+const faltaFuncao = (e) => e.status === 404 || e.codigo === 'PGRST202';
+// Totais por cidade (e por motorista) do dia: { itens, completo, motoristas }. motoristas = null sem o script 36.
+function resumoChegada(dia) {
+  const d = eFiltroSeguro(dia);
+  if (cheLeve.pedindo.has(d)) return cheLeve.pedindo.get(d); // telas pedindo juntas dividem a mesma resposta
+  const p = (async () => {
+    if (cheLeve.resumo) {
+      try { const r = await api('POST', '/rest/v1/rpc/conciliacao_resumo', { p_dia: d }); return { itens: (r && r.cidades) || [], motoristas: (r && r.motoristas) || [], completo: true }; }
+      catch (e) { if (!faltaFuncao(e)) throw e; cheLeve.resumo = false; }
+    }
+    const a = await lerTudo('/rest/v1/conciliacao_cidade?select=dia,cidade,chegaram,atribuidos,faltam,primeira_chegada_em,ultima_chegada_em,concluida_em&dia=eq.' + d + '&order=cidade.asc', 5);
+    return { ...a, motoristas: null };
+  })().finally(() => { cheLeve.pedindo.delete(d); });
+  cheLeve.pedindo.set(d, p); return p;
+}
+// Pacotes do dia pela função leve, ou null quando o script 36 ainda não foi rodado.
+async function pacotesChegadaLeve(dia, consulta, paginas) {
+  if (!cheLeve.pacotes) return null;
+  try { return await lerTudo('/rest/v1/rpc/conciliacao_do_dia?p_dia=' + eFiltroSeguro(dia) + '&' + consulta + '&order=chegou_em.asc,chave.asc', paginas); }
+  catch (e) { if (!faltaFuncao(e)) throw e; cheLeve.pacotes = false; return null; }
 }
 // Lê todas as páginas (o servidor entrega no máximo 1000 por vez).
 async function lerTudo(caminho, maxPaginas) {
@@ -1763,6 +1860,7 @@ async function iniciarApp() {
   montarNavInferior(lista);
   irPara(window.ABAS_OK.includes(E.aba) || SUBTELAS[E.aba] ? E.aba : lista[0].id);
   iniciarTempoReal();
+  lrRetomar();
   verificarExtravios(false); clearInterval(window.timerExtravioGlobal); window.timerExtravioGlobal = setInterval(() => { if (!document.hidden && E.sessao && E.aba !== 'extravio') verificarExtravios(false); }, 600000); // 1.32.0: era 3 min (a tela Extravio tem o seu)
   alertaSacaFila.ultimo = 0; clearTimeout(alertaSacaFila.t); alertaSacaFila.t = 0; pedirAlertaSaca(0); clearInterval(window.timerAlertaSaca); window.timerAlertaSaca = setInterval(() => { if (!document.hidden && E.sessao) pedirAlertaSaca(0); }, 180000); // 1.32.0: era 1 min
 }
@@ -1994,6 +2092,7 @@ function slaVelho(atualizadoEm, agora) {
   const hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(agora);
   return { velho: min > 45 && hm >= '05:45' && hm <= '23:55', min };
 }
+let uxSlaEm = ''; // hora da última coleta do SLA de hoje mostrada na tela
 async function uxCarregarSlaPainel() {
   const a = $('pdSla'), b = $('pdSla7'); if (!a || !b || E.aba !== 'painel') return;
   const tk = ++uxSlaToken, hoje = hojeSP(), de = somarDias(hoje, -6);
@@ -2001,7 +2100,7 @@ async function uxCarregarSlaPainel() {
     const itens = await api('GET', '/rest/v1/sla_dia?select=dia,universo,baixas_universo,baixas_total,pendentes,atrasados,atualizado_em&dia=gte.' + eFiltroSeguro(de) + '&dia=lte.' + eFiltroSeguro(hoje) + '&order=dia.asc');
     if (tk !== uxSlaToken || !a.isConnected) return;
     const por = new Map((itens || []).map((x) => [x.dia, x]));
-    const h = por.get(hoje);
+    const h = por.get(hoje); uxSlaEm = (h && h.atualizado_em) || '';
     if (!h || !(Number(h.universo) > 0)) {
       a.innerHTML = `<section class="pd-card pd-sla"><div class="pd-t"><span>SLA DE ENTREGA — HOJE</span><span>meta ${SLA_META}%</span></div><div class="pd-n pd-n-vazio">—</div><p class="pd-l">A extensão ainda não enviou o SLA de hoje. Abra o iMile com a extensão ligada.</p>${slaBotaoHtml()}</section>`;
     } else {
@@ -2033,6 +2132,7 @@ async function uxCarregarSlaPainel() {
     b.innerHTML = `<section class="pd-card pd-sla7"><div class="pd-t"><span>SLA — ÚLTIMOS 7 DIAS</span></div><div class="pd-mini"><div class="pd-linha" style="bottom:${(SLA_META - 70) / 30 * 100}%"></div>${barras}</div><div class="pd-dias">${rot}</div><p class="pd-fonte">Linha tracejada = meta ${SLA_META}%. Dias sem barra: a extensão não enviou o SLA.</p></section>`;
   } catch (e) {
     if (tk === uxSlaToken && a.isConnected) { a.innerHTML = `<section class="pd-card pd-sla"><div class="pd-t"><span>SLA DE ENTREGA — HOJE</span></div><p class="pd-l">SLA indisponível agora. ${esc(e.message)}</p></section>`; b.innerHTML = ''; }
+    return false;
   }
 }
 async function carregarPainel(silencioso) {
@@ -2363,7 +2463,7 @@ async function carregarNR(silencioso) {
     const ach = await lerAchadosNR(l.id, !silencioso); // 1.34.0: com a tela aberta, só os encontrados novos
     if (meu !== tokenNR || !$('nrCorpo')) return;
     dadosNR = { lista: l, ...juntarNaoRecebidos(l.itens, ach.itens) };
-    $('nrSub').textContent = 'Lista de ' + dataBR(l.dia) + ' · gerada por ' + nomeOperador(l.gerada_por) + ' às ' + horaCurta(l.gerada_em) + ' · atualizado às ' + horaAgora();
+    $('nrSub').textContent = 'Pacotes de ' + dataBR(l.dia) + (l.dia === somarDias(hojeSP(), -1) ? ' (dia anterior)' : l.dia < hojeSP() ? ' (ainda não há lista de ontem)' : '') + ' · gerada por ' + nomeOperador(l.gerada_por) + ' às ' + horaCurta(l.gerada_em) + ' · atualizado às ' + horaAgora();
     if (!document.activeElement?.closest('#nrCorpo')) desenharNR();
   } catch (e) { if (meu === tokenNR && $('nrCorpo') && !silencioso) $('nrCorpo').innerHTML = `<div class="aviso erro">${esc(e.message)}</div>`; return false; }
 }
@@ -2401,7 +2501,7 @@ function desenharNR() {
         <button class="btn" id="nrCopiar" type="button">Copiar os que faltam</button><button class="btn" id="nrCsv" type="button">Exportar filtro</button><button class="btn" id="nrLimpar" type="button">Limpar filtros</button></div>
       <div class="chips-cidade" id="nrCidades" role="group" aria-label="Cidade"><button type="button" data-c="" aria-pressed="${!estNR.cidade}">Todas as cidades · ${grupos.reduce((n, g) => n + nAba(g), 0)}</button>${grupos.filter((g) => nAba(g) > 0).map((g) => `<button type="button" data-c="${esc(g.cidade)}" aria-pressed="${estNR.cidade === g.cidade}">${esc(g.cidade)} · ${nAba(g)}</button>`).join('')}</div>
       ${vis.length ? `<div class="rolagem"><table class="tabela empilha"><thead><tr><th>Pacote</th><th>Local</th><th>Rota · veículo</th><th>Situação</th></tr></thead><tbody>${corpo}</tbody></table></div>`
-        : `<div class="vazio"><b>${estNR.filtro === 'faltam' && !q && !estNR.cidade ? 'Tudo encontrado!' : 'Nada por aqui'}</b>${estNR.filtro === 'faltam' && !q && !estNR.cidade ? 'Nenhum pacote faltando.' : 'Nenhum pacote com esse filtro.'}</div>`}
+        : `<div class="vazio"><b>${!todos.length ? 'Nenhum pacote não recebido' : estNR.filtro === 'faltam' && !q && !estNR.cidade ? 'Tudo encontrado!' : 'Nada por aqui'}</b>${!todos.length ? 'O iMile não mostrou nenhum pacote em ' + dataBR(dadosNR.lista.dia) + '.' : estNR.filtro === 'faltam' && !q && !estNR.cidade ? 'Nenhum pacote faltando.' : 'Nenhum pacote com esse filtro.'}</div>`}
     </section>`;
   $('nrLimpar').addEventListener('click', () => { estNR.filtro='faltam'; estNR.cidade=''; estNR.busca=''; desenharNR(); });
   $('nrSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-f]'); if (b) { estNR.filtro = b.dataset.f; desenharNR(); } });
@@ -2679,6 +2779,7 @@ async function resolverDuplicadoPainel(id, resolucao, botao) {
 // 1.29.1: voltou para a aba do navegador: completa o que passou enquanto estava escondida.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !E.sessao) return;
+  for (const x of Object.values(LR)) if (x && !x.fim && x.acordar) x.acordar(); // 1.35.0: confere o pedido na hora
   if (alertaSacaFila.pendente) pedirAlertaSaca(0);
   if (E.aba === 'aovivo' && $('avCorpo')) carregarAoVivo(true);
   else if (E.aba === 'mapa' && $('mpCorpo')) carregarMapa(true);
@@ -3037,6 +3138,7 @@ async function carregarVC(silencioso) {
     if (meu !== tokenVC || !$('vcCorpo')) return;
     const falta = e.status === 404 || e.codigo === '42P01' || e.codigo === 'PGRST205';
     if (!silencioso || !dadosVC) $('vcCorpo').innerHTML = `<div class="cartao"><div class="vazio"><b>${falta ? 'Falta rodar o script 33' : 'Não consegui carregar'}</b>${falta ? 'Rode 33-vencimentos-no-painel.sql no SQL Editor do Supabase.' : esc(e.message)}</div></div>`;
+    return false;
   }
 }
 function desenharVC() {
@@ -4090,7 +4192,7 @@ async function verificarAlertasSaca() {
     // Sem cidade com todas as sacas fechadas não existe alerta: nem pede a conciliação ao banco.
     const comAberta = new Set(sacas.filter((x) => x.status !== 'fechada').map((x) => semAcento(x.cidade)));
     if (!sacas.some((x) => x.status === 'fechada' && !comAberta.has(semAcento(x.cidade)))) return limpar();
-    const cc = await lerTudo('/rest/v1/conciliacao_cidade?select=cidade,chegaram,atribuidos,faltam&dia=eq.' + d, 5);
+    const cc = await resumoChegada(d);
     const alertas = [];
     for (const c of cc.itens) {
       const faltam = Number(c.faltam), k = semAcento(c.cidade);
@@ -4103,7 +4205,7 @@ async function verificarAlertasSaca() {
     }
     // A lista de pacotes só é lida quando há alerta para mostrar.
     if (alertas.some((a) => alertaSacaDispensado.get(semAcento(a.cidade)) !== a.chave)) {
-      const pf = await lerTudo('/rest/v1/conciliacao_pacotes?select=awb,cidade,bairro&atribuido=eq.false&dia=eq.' + d + '&order=chegou_em.asc', 5).catch(() => ({ itens: [] }));
+      const pf = await pacotesChegadaLeve(d, 'select=awb,cidade,bairro&atribuido=eq.false', 5).then((x) => x || lerTudo('/rest/v1/conciliacao_pacotes?select=awb,cidade,bairro&atribuido=eq.false&dia=eq.' + d + '&order=chegou_em.asc', 5)).catch(() => ({ itens: [] }));
       for (const a of alertas) a.pacotes = pf.itens.filter((x) => semAcento(x.cidade) === semAcento(a.cidade));
     }
     if (!E.sessao || E.sessao.id !== dono) return;
@@ -4313,11 +4415,13 @@ async function carregarChegada(silencioso) {
     // 1.34.0 (economia): com a tela aberta, traz só os pacotes que mudaram (script 34); o dia inteiro ao
     // abrir, ao trocar de dia e a cada 15 min. Antes baixava o dia inteiro a cada bipe de qualquer pessoa.
     const dif = silencioso ? await chegadaPorDiferenca(d) : null;
+    const pacotesDoDia = async () => await pacotesChegadaLeve(d, 'select=awb,cidade,bairro,endereco,cep,chegou_em,operador_id,operador,atribuido,atribuido_em,motorista,chave,atribuido_por,saca_id,saca_numero,saca_status,saca_fechada_em,lugar', 12)
+      || lerTudo(colPac(',chave,atribuido_por,saca_id,saca_numero,saca_status,saca_fechada_em,lugar'), 12).catch(() => lerTudo(colPac(',atribuido_por,saca_id,saca_numero,saca_status,saca_fechada_em'), 12)).catch(() => lerTudo(colPac(',atribuido_por'), 12)).catch(() => lerTudo(colPac(''), 12));
     const cursor = dif ? '' : await cursorServidorChe(d);
     const [cd, cc, pf] = await Promise.all([
       api('GET', '/rest/v1/chegada_dia?select=dia,pacotes,primeiro_bipe_em,ultimo_bipe_em,pessoas&dia=eq.' + d),
-      dif ? null : lerTudo('/rest/v1/conciliacao_cidade?select=dia,cidade,chegaram,atribuidos,faltam,primeira_chegada_em,ultima_chegada_em,concluida_em&dia=eq.' + d + '&order=cidade.asc', 5),
-      dif || lerTudo(colPac(',chave,atribuido_por,saca_id,saca_numero,saca_status,saca_fechada_em,lugar'), 12).catch(() => lerTudo(colPac(',atribuido_por,saca_id,saca_numero,saca_status,saca_fechada_em'), 12)).catch(() => lerTudo(colPac(',atribuido_por'), 12)).catch(() => lerTudo(colPac(''), 12)), // sem o SQL 17/15/14: some o local / a saca / o nome de quem atribuiu
+      dif ? null : resumoChegada(d),
+      dif || pacotesDoDia(), // sem o SQL 17/15/14: some o local / a saca / o nome de quem atribuiu
     ]);
     if (meu !== tokenChe || !$('cheCorpo')) return;
     if (!dif) guardarChegadaCheia(d, pf.itens, cursor);
@@ -4602,15 +4706,16 @@ async function carregarMeta(silencioso) {
   const meu = ++tokenMeta, d = eFiltroSeguro(estMeta.dia);
   try {
     const [cc, pk, cm, sla, slaCol, sacasAb] = await Promise.all([
-      lerTudo('/rest/v1/conciliacao_cidade?select=cidade,chegaram,atribuidos,faltam&dia=eq.' + d, 5),
-      lerTudo('/rest/v1/conciliacao_pacotes?select=motorista,atribuido&atribuido=eq.true&dia=eq.' + d, 12),
+      resumoChegada(d),
+      resumoChegada(d).then((x) => (x.motoristas ? { mot: x.motoristas } : lerTudo('/rest/v1/conciliacao_pacotes?select=motorista,atribuido&atribuido=eq.true&dia=eq.' + d, 12))),
       api('GET', '/rest/v1/meta_dia?select=*&dia=eq.' + d).catch(() => null),
       api('GET', '/rest/v1/sla_dia?select=*&dia=eq.' + d).catch(() => null),
       api('GET', '/rest/v1/sla_coletas?select=coletado_em,universo,baixas_universo,pendentes&order=coletado_em.asc&limit=300&dia=eq.' + d).catch(() => []),
       api('GET', '/rest/v1/sacas_resumo?select=numero,motorista,pacotes,ultimo_bipe_em&status=eq.em_andamento&dia=eq.' + d + '&order=numero.asc&limit=100').catch(() => []),
     ]);
     if (meu !== tokenMeta || !$('metCorpo')) return;
-    dadosMeta = { cc: cc.itens, pk: pk.itens, cm: Array.isArray(cm) && cm[0] ? cm[0] : null, semTabela: cm === null, sla: Array.isArray(sla) && sla[0] ? sla[0] : null, slaSemTabela: sla === null, slaCol: Array.isArray(slaCol) ? slaCol : [], sacasAb: Array.isArray(sacasAb) ? sacasAb : [] };
+    const porMot = pk.mot || pk.itens.map((p) => ({ motorista: p.motorista, atribuidos: 1 }));
+    dadosMeta = { cc: cc.itens, pk: porMot, pkTotal: porMot.reduce((n, p) => n + Number(p.atribuidos), 0), cm: Array.isArray(cm) && cm[0] ? cm[0] : null, semTabela: cm === null, sla: Array.isArray(sla) && sla[0] ? sla[0] : null, slaSemTabela: sla === null, slaCol: Array.isArray(slaCol) ? slaCol : [], sacasAb: Array.isArray(sacasAb) ? sacasAb : [] };
     if (!uxTemEdicao()) desenharMeta();
   } catch (e) { if (meu === tokenMeta && $('metCorpo') && !silencioso) $('metCorpo').innerHTML = `<div class="aviso erro">${esc(e.message)} Se for a primeira vez, rode o script 09 e depois o 10-meta-dia.sql no Supabase.</div>`; }
 }
@@ -4666,7 +4771,7 @@ function blocoResumoDia(dia, r, sla, cc, motoristas, abertas, pct) {
 }
 function desenharMeta() {
   const corpo = $('metCorpo'); if (!corpo || !dadosMeta) return;
-  const { cc, pk, cm, semTabela } = dadosMeta, r = calcularMeta(cc, cm), gestao = GESTAO.includes(E.perfil.papel);
+  const { cc, pk, pkTotal, cm, semTabela } = dadosMeta, r = calcularMeta(cc, cm), gestao = GESTAO.includes(E.perfil.papel);
   const hoje = estMeta.dia === hojeSP();
   const bateu = r.universo > 0 && r.atribuidos >= r.meta;
   const cor = !r.universo ? '' : bateu ? 'ok' : (r.taxa >= r.pct - 15 ? 'alerta' : 'erro');
@@ -4678,7 +4783,7 @@ function desenharMeta() {
     ritmo = falta > 0 ? '≈ ' + Math.ceil(r.faltam / (falta / 60)) + ' por hora até as ' + esc(r.corte) : 'passou do horário de corte (' + esc(r.corte) + ')';
   }
   const porMot = new Map();
-  for (const p of pk) { const k = (p.motorista || '').trim() || 'Sem motorista'; porMot.set(k, (porMot.get(k) || 0) + 1); }
+  for (const p of pk) { const k = (p.motorista || '').trim() || 'Sem motorista'; porMot.set(k, (porMot.get(k) || 0) + Number(p.atribuidos)); }
   const motoristas = [...porMot.entries()].sort((a, b) => b[1] - a[1]);
   const dsAviso = [];
   if (cm && cm.ds_chegada != null && Number(cm.ds_chegada) !== r.chegaram) dsAviso.push(`Chegada: nosso sistema ${r.chegaram} · DS ${cm.ds_chegada} (diferença ${r.chegaram - Number(cm.ds_chegada)})`);
@@ -4700,8 +4805,8 @@ function desenharMeta() {
     <div class="cartao"><div class="cartao-topo"><h2>Progresso</h2><span class="sub">${esc(fmtPct(r.taxa))} de ${esc(String(r.pct))}% exigidos</span></div>
       <div style="position:relative;height:16px;background:var(--linha);border-radius:9px;overflow:hidden"><div style="height:100%;width:${Math.min(100, r.taxa).toFixed(1)}%;background:var(${bateu ? '--ok' : cor === 'erro' ? '--erro' : '--ambar'})"></div>
       <div style="position:absolute;top:0;bottom:0;left:${Math.min(100, r.pct)}%;width:2px;background:var(--tinta)"></div></div></div>` : '') +
-    (motoristas.length ? `<div class="cartao"><div class="cartao-topo"><h2>Atribuídos por motorista</h2><span class="sub">${pk.length} pacote${pk.length === 1 ? '' : 's'}</span></div><div class="rolagem"><table class="tabela"><thead><tr><th>Motorista</th><th class="n">Pacotes</th><th class="n">% do total</th></tr></thead><tbody>
-      ${motoristas.map(([n, q]) => `<tr><td><b>${esc(n)}</b></td><td class="n" data-r="Pacotes">${q}</td><td class="n" data-r="% do total">${esc(fmtPct(q / pk.length * 100))}</td></tr>`).join('')}</tbody></table></div></div>` : '') +
+    (motoristas.length ? `<div class="cartao"><div class="cartao-topo"><h2>Atribuídos por motorista</h2><span class="sub">${pkTotal} pacote${pkTotal === 1 ? '' : 's'}</span></div><div class="rolagem"><table class="tabela"><thead><tr><th>Motorista</th><th class="n">Pacotes</th><th class="n">% do total</th></tr></thead><tbody>
+      ${motoristas.map(([n, q]) => `<tr><td><b>${esc(n)}</b></td><td class="n" data-r="Pacotes">${q}</td><td class="n" data-r="% do total">${esc(fmtPct(q / pkTotal * 100))}</td></tr>`).join('')}</tbody></table></div></div>` : '') +
     blocoResumoDia(estMeta.dia, r, dadosMeta.sla, cc, motoristas, dadosMeta.sacasAb, r.pct) +
     (gestao ? `<div class="cartao" id="metForm"><div class="cartao-topo"><h2>Ajuste manual deste dia</h2><span class="sub">${cm && cm.por_nome ? 'Último ajuste: ' + esc(cm.por_nome) + ' · ' + esc(horaCurta(cm.atualizado_em)) : 'Sem ajustes — vale a regra padrão'}</span></div>
       <div class="filtros">
@@ -5060,7 +5165,7 @@ async function uxCarregarMetaPainel(){
  const target=$('pdMeta'); if(!target||E.aba!=='painel')return;
  const token=++uxMetaToken, dia=hojeSP();
  try{
-  const [cc,cm]=await Promise.all([lerTudo('/rest/v1/conciliacao_cidade?select=cidade,chegaram,atribuidos,faltam&dia=eq.'+eFiltroSeguro(dia),5),api('GET','/rest/v1/meta_dia?select=*&dia=eq.'+eFiltroSeguro(dia)).catch(()=>null)]);
+  const [cc,cm]=await Promise.all([resumoChegada(dia),api('GET','/rest/v1/meta_dia?select=*&dia=eq.'+eFiltroSeguro(dia)).catch(()=>null)]);
   if(token!==uxMetaToken||!target.isConnected||E.aba!=='painel')return;
   const config=Array.isArray(cm)?cm[0]:null;
   // Sem todos os dados, não apresentar um total como se fosse completo.

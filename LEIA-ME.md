@@ -1,3 +1,11 @@
+## 1.35.0: "Atualizar agora" confiável e Chegada mais leve
+- **"Atualizado" só aparece com a lista nova na tela.** Se o iMile foi lido e nada mudou, a tela diz isso.
+- Fechou o site ou a tela apagou no meio da leitura: ao voltar, o painel continua acompanhando o pedido.
+- Se um computador não consegue, o painel mostra "Passando para outro computador" (script **37** e extensão **3.46.3**).
+- Resposta atrasada de um pedido antigo é ignorada. Nenhuma consulta espera mais de 30 s.
+- Não recebidos mostra que a lista é do **dia anterior**. O aviso de pausa da Nuvem não cita mais data fixa.
+- Chegada, Meta, Painel e o alerta de saca usam a conta leve do script **36**. Sem ele, funciona como antes.
+
 ## 1.34.3: menos peso no banco durante a bipagem
 - O alerta "Saca fechada com pacote faltando" confere no máximo 1 vez por minuto, só com a aba visível e uma
   conferência de cada vez. Antes podia repetir a cada 10 s enquanto a equipe bipava.
